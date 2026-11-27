@@ -4,622 +4,381 @@ tags: ["2026", "Programming"]
 date: Oct 30, 2026
 ---
 
-*Disclaimer: FunScript is currently an experimental design and implementation effort — an early compiler and toolchain (v0.1.0) now exists in a local checkout, with the language reference generated from the implementation. It began as a thought experiment exploring what the ideal functional notation for the TypeScript and Effect ecosystem could look like; the design below is that thinking, and the compiler is now catching up to it.*
+In 2010, <a href="https://coffeescript.org/"><strong>CoffeeScript</strong></a> made a clear pitch: “It’s just JavaScript.” It replaced much of JavaScript’s punctuation-heavy syntax with indentation and concise expressions, while compiling to JavaScript and keeping access to its libraries. ES2015 later added features such as arrow functions and destructuring, but it did not address the type-level and functional patterns explored here.
 
-In 2010, **CoffeeScript** captured the developer world with a simple, seductive promise: *"It's just JavaScript."* By replacing curly braces, semicolons, and verbose function declarations with clean indentation and expression-oriented syntax, it proved that writing code for the web could be elegant, joyful, and concise. But CoffeeScript was untyped, dynamic, and preceded modern functional paradigms. When ES6 arrived and brought native arrow functions, destructuring, and classes, CoffeeScript's original job was done.
+Today, TypeScript applications can use **Effect**, **ts-pattern**, and **Mutative** for typed effects and errors, dependency injection, schema validation, exhaustive matching, concurrency, and immutable updates. The friction is often in expressing those patterns: generator functions with repeated <code>yield*</code>, chained match calls, separate schema and type declarations, and tagged error classes can make the control flow harder to scan.
 
-Fast forward fifteen years. In 2026, building applications with **Effect**, **ts-pattern**, and **Mutative** in TypeScript (as in my [Same App, Different Languages](/posts/5-same-app-diffent-languages.html) experiment) provides what functional programmers always dreamed of: pure typed effects, structured concurrency, typed errors, dependency injection, runtime schema validation, exhaustive matching, and copy-on-write immutability.
+A **pit of success** is a design where the usual way of working naturally leads to code that is checked and consistent. It does not guarantee correctness; it makes the supported path easier to follow. For FunScript, that path is to write typed expressions in <code>.fun</code>, use Effect and existing libraries for runtime behavior, and run <code>funscript check</code> to type-check through TypeScript with diagnostics mapped to the source. The formatter and language server support the same syntax, while <code>js</code> and <code>ts { ... }</code> mark code that crosses into JavaScript or TypeScript directly.
 
-The problem isn't what those libraries do — it's **how much syntax ceremony it takes to say it**. To write idiomatic functional code today, we drown in `Effect.gen(function* () { const x = yield* ... })`, `match(x).with(...).exhaustive()`, duplicate `Schema.Struct` and `type` declarations, tagged error classes, and nested callbacks.
+**FunScript applies that idea to functional TypeScript:** CoffeeScript-style indentation with an expression-oriented notation, compiled to TypeScript. The goal is to reduce syntax overhead while retaining TypeScript’s checker and the JavaScript ecosystem, without adding a separate runtime.
 
-What if CoffeeScript were reborn today, not for imperative JavaScript, but for purely functional TypeScript?
+<p><strong>FunScript is an experimental compiler and toolchain.</strong> This guide summarizes the language and CLI references and links to runnable examples. The linked generated references are the canonical source for syntax and command details.</p>
 
-**FunScript is that idea**: CoffeeScript's calm, indentation-based elegance combined with F#'s expression-oriented power, compiled 1-to-1 to readable TypeScript for the Effect + ts-pattern + Mutative stack. A small, **17-keyword**, zero-runtime notation that keeps the TypeScript type checker (`tsc`), uses Effect TS as its standard library, and makes writing correct programs the path of least resistance.
+<details>
+<summary>At a glance: design and current status</summary>
 
-**Status:** FunScript now exists as an experimental compiler and toolchain — `funscript build`, `funscript emit`, `funscript check`, `funscript run`, `funscript repl`, `funscript lsp`, `funscript fmt`, and `funscript version` are implemented, alongside a Vite plugin and a VS Code extension, with 20 runnable checked examples and a language reference generated from the implementation. The design above is the thinking; the compiler is now catching up to it.
+<h3>Language and compilation model</h3>
 
----
+<p>FunScript is an indentation-based source language for TypeScript projects. Files ending in <code>.fun</code> compile to TypeScript; <code>.funx</code> files compile to TSX. TypeScript remains responsible for checking the emitted code, and application dependencies provide runtime behavior.</p>
 
-## The Itch: Intent vs. Ceremony
+<ul>
+  <li><strong>Effect:</strong> supplies effect values, typed failures, services, layers, concurrency, and resource handling.</li>
+  <li><strong>TypeScript:</strong> checks emitted code; compiler diagnostics are mapped to the FunScript source.</li>
+  <li><strong>Libraries:</strong> Effect, ts-pattern, Mutative, and other JavaScript packages provide runtime implementations.</li>
+  <li><strong>Interop:</strong> <code>js</code> marks Promise and throwing JavaScript calls; <code>ts { ... }</code> embeds TypeScript expressions or types.</li>
+</ul>
 
-A small, idiomatic Effect program in TypeScript looks like this:
+<p>The compiler includes a formatter, language server, VS Code extension, Vite and Bun integrations, and CLI commands for checking, emitting, building, running, and documenting projects.</p>
+
+<p><a href="https://github.com/de-angelov/funscript">Source repository</a> · <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md">Generated language reference</a> · <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/cli.md">Generated CLI reference</a></p>
+</details>
+
+<details>
+<summary>Case study: the same login app in Effect and FunScript</summary>
+
+<p>Both repositories implement registration, login, session cookies, logout, and a PostgreSQL-backed protected page. One uses TypeScript directly; the other uses <code>.fun</code>/<code>.funx</code> source compiled to TypeScript/TSX. Both use Effect, though their HTTP and Effect APIs differ.</p>
+
+<h3>Registration flow</h3>
+
+<p>The FunScript handler sequences form decoding, registration, and session creation in an <code>effect</code> block. The shared <code>handleAuthErrors</code> function maps typed failures to HTTP responses:</p>
 
 <pre>
 <code class="language-js">
-import { Context, Effect, Layer, Schema } from "effect";
-import { match } from "ts-pattern";
-
-export const User = Schema.Struct({
-  id: Schema.UUID,
-  name: Schema.NonEmptyString,
-});
-export type User = typeof User.Type;
-
-export class NotFound extends Schema.TaggedError&lt;NotFound>()("NotFound", {
-  id: Schema.String,
-}) {}
-
-export class UserRepo extends Context.Service&lt;UserRepo, {
-  readonly find: (id: string) => Effect.Effect&lt;User, NotFound>;
-}>()("UserRepo") {}
-
-export const UserRepoLive = Layer.succeed(UserRepo, {
-  find: (id) =>
-    match(id)
-      .with("1", () => Effect.succeed({ id: "1" as Schema.UUID, name: "Ada" as Schema.NonEmptyString }))
-      .otherwise(() => Effect.fail(new NotFound({ id }))),
-});
-
-export const main = Effect.gen(function* () {
-  const repo = yield* UserRepo;
-  const user = yield* repo.find("1");
-  return user.name;
-}).pipe(Effect.provide(UserRepoLive));
+registerHandler = effect {
+  credentials &lt;- readRegisterForm
+  session &lt;- Auth.register(credentials)
+  response &lt;- withSession("/secret", session.token)
+  =&gt; response
+}
+|&gt; handleAuthErrors
 </code>
 </pre>
 
-And here is the exact same program in **FunScript**:
+<p>The TypeScript handler uses <code>Effect.fn</code> with a generator. The route applies the shared <code>handleAppError</code> handler:</p>
+
+<pre>
+<code class="language-ts">
+const register = Effect.fn("http.register")(function* () {
+  const form = yield* registerCredentials;
+  const session = yield* Auth.register(form);
+  return yield* withSession("/secret", session.token);
+});
+
+HttpRouter.post("/register", handleAppError(register()));
+</code>
+</pre>
+
+<p>In FunScript, <code>catch</code> matches tagged failures and <code>|&gt;&gt; sync</code> lifts each response constructor into an Effect. In TypeScript, <code>Effect.catchTags</code> selects the same error tags and each handler returns <code>Effect.succeed</code>.</p>
+
+<h3>Source size</h3>
+
+<table>
+<thead><tr><th>Scope</th><th>FunScript</th><th>TypeScript + Effect</th><th>Difference</th></tr></thead>
+<tbody>
+<tr><td>Auth and HTTP modules</td><td>181 lines</td><td>292 lines</td><td>111 fewer (38%)</td></tr>
+<tr><td>All application source modules</td><td>492 lines across 8 files</td><td>819 lines across 9 files</td><td>327 fewer (40%)</td></tr>
+</tbody>
+</table>
+
+<p>Counts use physical lines in <code>src/*.fun</code>/<code>src/*.funx</code> and <code>src/*.ts</code>/<code>src/*.tsx</code>, including blank lines and comments. Generated files, dependencies, and configuration are excluded. The auth/HTTP row counts only <code>auth</code> and <code>http</code>; percentages use the TypeScript count as the denominator.</p>
+
+<p>These counts describe the current repositories; they are not a language-wide benchmark. The implementations differ in HTTP APIs, password hashing, and page/static-file handling, so line counts do not isolate syntax or measure runtime behavior. They show only that these FunScript source files are shorter by this counting method. The compiled output is TypeScript and is checked by TypeScript.</p>
+
+<p>Compare the source directly: <a href="https://github.com/de-angelov/funscript-user-login/blob/main/src/http.fun">FunScript HTTP handlers</a>, <a href="https://github.com/de-angelov/funscript-user-login/blob/main/src/auth.fun">FunScript auth service</a>, <a href="https://github.com/de-angelov/effect-user-login/blob/main/src/http.ts">TypeScript HTTP handlers</a>, and <a href="https://github.com/de-angelov/effect-user-login/blob/main/src/auth.ts">TypeScript auth service</a>.</p>
+</details>
+
+<details>
+<summary>Language quick reference: bindings, functions, records, and pipelines</summary>
+
+<p>The examples below cover common bindings, function, record, array, and pipeline forms.</p>
 
 <pre>
 <code class="language-js">
-import { Effect, Layer } from "effect"
+// Bindings and functions
+name = "Ada"
+greet = (name: String) => "Hello, {name}!"
 
+// Immutable records and arrays
+user = { name, visits: 1 }
+users = [user]
+
+// Pipelines pass data from left to right
+users
+|> filter((u) => u.visits > 0)
+|> map((u) => greet(u.name))
+
+// A pipeline can also feed a value into a match
+result
+|> match
+  | Success(value) => "Loaded: {value}"
+  | Failure(error) => "Could not load: {error}"
+</code>
+</pre>
+
+<p>Functions use arrow syntax. A block-bodied function returns its final expression; inside an effect block, <code>=&gt; value</code> returns a value from the block. Records are immutable by default. The compiler resolves an unqualified pipeline stage when the input type identifies a single applicable companion function.</p>
+
+<p><strong>Core syntax:</strong> <code>name = value</code>, <code>(x: Type) =&gt; expression</code>, <code>{ field: value }</code>, <code>match value | Pattern =&gt; result</code>, and <code>value |&gt; function(args)</code>.</p>
+
+<p>See the full <a href="https://github.com/de-angelov/funscript/blob/main/docs/syntax.md">syntax guide</a> and <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md">generated language reference</a>.</p>
+</details>
+
+<details>
+<summary>Schemas, validation, tagged unions, and domain types</summary>
+
+<p>A <code>schema</code> declaration defines a record, tagged union, refinement, or compile-time type signature. Data schemas generate a TypeScript type and an Effect Schema value.</p>
+
+<pre>
+<code class="language-js">
 export schema User = {
   id: UUID
   name: NonEmptyString
+  nickname: Option&lt;String>
 }
 
-export error NotFound(id: string)
+export schema Shape =
+  | Circle(radius: Number)
+  | Rectangle(width: Number, height: Number)
 
-export service UserRepo
-  find: (id: string) => Effect&lt;User, NotFound>
+export describe = (shape: Shape) =>
+  match shape
+    | Circle(radius) => "Circle with radius {radius}"
+    | Rectangle(width, height) => "{width} by {height}"
+</code>
+</pre>
 
-export UserRepoLive = Layer.succeed(UserRepo, {
-  find: (id) =>
-    match
-      | id == "1" => Effect.succeed({ id: UUID("1"), name: NonEmptyString("Ada") })
-      | _ => Effect.fail(NotFound(id))
+<p>Schema declarations define decoders; they do not validate values until a decode operation runs. Decode untrusted input at the boundary before using it as domain data. Tagged unions can be exhaustively matched, and refinements can enforce constraints such as string length or numeric range.</p>
+
+<p>Reference: <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#schema">schema</a>, <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#schemainput">SchemaInput</a>, and <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/examples.md">schema examples</a>.</p>
+</details>
+
+<details>
+<summary>Matching, Result, and JavaScript nullish values</summary>
+
+<p><code>match</code> supports tagged variants, records, arrays, literals, guards, or-patterns, and subjectless boolean branches. The compiler checks exhaustiveness when the scrutinee type is known.</p>
+
+<pre>
+<code class="language-js">
+export describe = (value: Result&lt;String, Error>) =>
+  match value
+    | Success(text) => "Success: {text}"
+    | Failure(error) => "Failure: {error}"
+</code>
+</pre>
+
+<p>Use Effect <code>Option&lt;A></code> for domain-level absence. At JavaScript boundaries, <code>JSNullish&lt;T></code> describes the raw <code>T | null | undefined</code> value and allows matching the three cases separately:</p>
+
+<pre>
+<code class="language-js">
+export describe = (value: JSNullish&lt;String>) =>
+  match value
+    | Success(text) => "Hello, {text}!"
+    | Failure(Null) => "Explicitly empty"
+    | Failure(Undefined) => "Not provided"
+</code>
+</pre>
+
+<p>For <code>JSNullish</code>, <code>Success</code> matches the non-nullish value, while <code>Failure(Null)</code> and <code>Failure(Undefined)</code> match the two absence cases. These are compiler patterns, not an Effect <code>Result</code>; the runtime value remains <code>T | null | undefined</code>. The type alias does not validate input. To pass a literal null or undefined to a JavaScript API, write it explicitly in <code>ts { ... }</code>.</p>
+
+<p>Example: <a href="https://github.com/de-angelov/funscript/blob/main/examples/js-nullish.fun">JS nullish matching</a>. See also <a href="https://github.com/de-angelov/funscript/blob/main/docs/optional-arguments.md">optional arguments and JS interop</a>.</p>
+</details>
+
+<details>
+<summary>Effects, typed errors, catch, services, and layers</summary>
+
+<p><code>Effect&lt;Success, Error, Requirements></code> represents a computation that may fail with <code>Error</code> and requires services from <code>Requirements</code>. An <code>effect</code> block sequences computations with <code>&lt;-</code>; typed failures remain in the error channel.</p>
+
+<pre>
+<code class="language-js">
+export error ValidationError(message: String)
+
+readUser = (id: String) => effect {
+  user &lt;- UserRepo.find(id)
+  => user
+}
+
+loadUser = (id: String) =>
+  readUser(id)
+  |> catch
+    | ValidationError(cause) =>
+        Effect.succeed(fallbackUser(cause.message))
+</code>
+</pre>
+
+<p><code>catch</code> handles selected tagged failures; unmatched failures propagate. Each branch must return an Effect. It handles the typed failure channel, not defects or fiber interruption. As a pipeline stage, it can be followed by other operations on the recovered Effect.</p>
+
+<p>A <code>service</code> declares an interface to be provided through the Effect context. A <code>Layer</code> supplies its implementation. Service calls inside an effect block add their requirements to the effect's environment type until a layer provides them.</p>
+
+<pre>
+<code class="language-js">
+export service Greeter
+  greet: (name: String) => Effect&lt;String>
+
+export GreeterLive = Layer.succeed(Greeter, {
+  greet: (name) => Effect.succeed("Hello, {name}!")
 })
 
 export main =
   effect {
-    user &lt;- UserRepo.find("1")
-    user.name
+    message &lt;- Greeter.greet("Ada")
+    => message
   }
-  |> Effect.provide(UserRepoLive)
+  |> provide(GreeterLive)
 </code>
 </pre>
 
-The goal is not to invent a new virtual machine, a custom type checker, or a parallel standard library:
+<p>Examples: <a href="https://github.com/de-angelov/funscript/blob/main/examples/greeter-service.fun">services and layers</a> and <a href="https://github.com/de-angelov/funscript/blob/main/examples/http-forms-cookies.fun">HTTP forms, validation, cookies, and recovery</a>. Reference: <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#catch">catch</a>.</p>
+</details>
 
-- **Effect TS is the standard library.**
-- **`tsc` is the type checker.**
-- **Zero custom runtime.** The compiler emits clean, formatted `.ts` files that import `effect`, `ts-pattern`, and `mutative` directly. If you ever stop using it, you run `funscript emit`, keep the generated TypeScript, and walk away.
+<details>
+<summary>Pipelines and deferred pipelines: <code>|&gt;</code> and <code>|&gt;&gt;</code></summary>
 
----
-
-## Core Design Philosophy: One Way Per Job
-
-JavaScript and TypeScript have accumulated decades of competing ways to express the same idea (`let`/`const`/`var`, `function`/arrows/methods, `if`/ternary/`switch`, `for`/`while`/`forEach`, `null`/`undefined`, `interface`/`type`/`class`/`enum`, `try`/`catch` vs. `Promise` vs. `Effect`).
-
-This design takes the opposite stance — **one way per job**:
-
-- **17 keywords total:** `and`, `effect`, `error`, `export`, `false`, `from`, `import`, `js`, `match`, `mut`, `not`, `or`, `schema`, `service`, `true`, `ts`, `when` — with the `js` and `ts` keywords as explicit escape hatches for JavaScript/Promise interop and TypeScript blocks.
-- **No `if`, `then`, `else`, `switch`, or `? :`** — `match` handles both structural pattern matching and boolean branching.
-- **No `return`** — every function, `match` arm, and `effect` block is an expression that evaluates to its final line; explicit returns use `=> expr`.
-- **No `null`, `undefined`, or `any`** — absence is `Option<A>`, and untrusted boundaries use `raw |> Schema.decode(Type)` (there is no `as` keyword).
-- **Effect TS data types as primitives** — `Int`, `Float`, `Decimal`, `DateTimeUtc` replace fragile `number` and `Date`; comparisons (`<, <=, >, >=`) are pure data-last functions (`Number.greaterThan`).
-- **No `class`, `new`, `this`, `interface`, `enum`, `type`, or `data`** — one `schema` keyword handles schemas, tagged unions, and type aliases.
-- **No `for` or `while` loops** — pure iteration uses Effect `Array`/`Record` pipelines; effectful iteration uses `Effect.forEach`.
-- **No `async`/`await` or `try`/`catch`/`throw`** — `effect` blocks (`<-`) and typed `error` declarations are the only concurrency and error model.
-
----
-
-## Language Tour & Syntax Specs
-
-### 1. Unified `schema`: Runtime `Schema` + Tagged Unions + TypeScript Types
-
-In TypeScript, static types and runtime validators often drift apart, or require declaring both a `Schema` value and `export type X = typeof X.Type`. Here, a single `schema` keyword handles all three jobs:
-
-1. **Data records and scalars** compile to **both** an Effect `Schema` runtime validator and a static TypeScript `type`.
-2. **Tagged unions (`| Variant(...)`)** compile to Effect's `Data.TaggedEnum`, positional constructors, and a companion `Schema.Union`.
-3. **Function/Effect signatures** compile to zero-cost TypeScript `type` aliases.
+<p><code>|&gt;</code> passes its left operand as an argument to the right-hand function. <code>|&gt;&gt;</code> wraps the left operand in a zero-argument thunk and passes that thunk to the right-hand function.</p>
 
 <pre>
 <code class="language-js">
-# 1. Branded & refined scalar Schema + static type
-export schema Username =
-  string
-  |> Schema.trimmed
-  |> Schema.minLength(3)
-  |> Schema.brand("Username")
+// Ordinary value pipeline
+user
+|> normalizeName
+|> saveUser
 
-# 2. Struct Schema with default (=) fields and explicit Option (no ?)
-export schema User = {
-  id: UUID
-  name: Username
-  age: Int |> Schema.between(0, 150)
-  role: "admin" | "member" = "member"
-  bio: Option&lt;NonEmptyString>
-}
-
-# 3. Tagged union (Data.TaggedEnum + constructors + Schema.Union)
-export schema Shape =
-  | Circle(radius: number)
-  | Rect(width: number, height: number)
-
-# 4. Compile-time TypeScript alias (no runtime output)
-export schema Lookup = (id: UUID) => Effect&lt;User, NotFound>
+// Defer the pipeline until the receiver decides to run it
+expensiveLookup(userId)
+|> validateLookup
+|>> Effect.sync
 </code>
 </pre>
 
-Because `User` and `Shape` exist at both the type level and value level, you can annotate parameters with `: User` and decode untrusted JSON with `raw |> Schema.decode(User)` from a single declaration.
+<p><code>|&gt;&gt;</code> wraps the complete pipeline to its left, so evaluation is deferred until the receiving function invokes the thunk. It replaces an explicit <code>() =&gt; expression</code> at that call site; it does not compose two functions into a new function.</p>
 
-Every data `schema` is also a **validating constructor**, which replaces type casts entirely (Option C: no `as` keyword in the language). `UUID("1")` and `User({ ... })` lower to `Schema.make`, and when the argument is a literal the compiler runs the schema at compile time — so `Age(200)` is a compile error, and a branded type can never be forged with `as`:
+<p>Reference: <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md">language operators</a>. Example: <a href="https://github.com/de-angelov/funscript/blob/main/examples/pipeline-helpers.fun">pipeline helpers</a>.</p>
+</details>
 
-<pre>
-<code class="language-js">
-ada = User({ id: UUID("0b9e6c1e-5f6a-4c6e-9a43-0c2f3b1d9e7a"), name: Username("ada"), age: 36, bio: None })
+<details>
+<summary>Immutable updates, controlled mutation, and structured concurrency</summary>
 
-# x as User   -> parser error: use raw |> Schema.decode(User)
-# Age(200)    -> compile error: Expected a number between 0 and 150, actual 200
-</code>
-</pre>
-
----
-
-### 2. Only `match`: Exhaustive Pattern Matching & Boolean Branching
-
-There is no `if`/`else`, `switch`, or ternary `? :`. Instead, `match` has two forms:
-
-#### Structural value matching (compiles to `ts-pattern` `.exhaustive()`)
+<p>Records and arrays are immutable by default. Use a record spread for a direct update. Use <code>mut</code> for a sequence of draft edits; the compiler emits a Mutative update that returns a changed copy.</p>
 
 <pre>
 <code class="language-js">
-export describe = (shape: Shape) =>
-  match shape
-    | Circle(0) => "point"
-    | Circle(r) when r |> Number.greaterThan(100) => "huge circle ({r})"
-    | Circle(r) => "circle ({r})"
-    | Rect(w, h) => "{w} by {h}"
+updatedUser = { ...user, name: "Ada Lovelace" }
 
-# Or-patterns (`| A | B =>`) and pipeline `|> match`
-export findName = (users: Array&lt;User>, id: string) =>
-  users
-  |> Array.findFirst((u) => u.id == id)
-  |> match
-    | Some({ name }) => name
-    | None => "anonymous"
-</code>
-</pre>
-
-#### Subjectless `match` for boolean conditions (compiles to native JS `? :` or `if / else`)
-
-When `match` has no scrutinee expression, each arm is a boolean condition that compiles directly to native JavaScript `? :` or `if / else if / else` with zero `ts-pattern` runtime overhead:
-
-<pre>
-<code class="language-js">
-# Inline two-branch expression (comparisons are pure data-last functions)
-sign = match | n |> Number.greaterThan(0) => "positive" | _ => "non-positive"
-
-# Multi-branch block
-tier =
-  match
-    | score |> Number.greaterThanOrEqualTo(90) and verified => "platinum"
-    | score |> Number.greaterThanOrEqualTo(75) => "gold"
-    | score |> Number.greaterThanOrEqualTo(50) => "silver"
-    | _ => "bronze"
-</code>
-</pre>
-
-When used as a value expression, a trailing `| _ =>` fallback is required so a conditional can never silently evaluate to `undefined`.
-
----
-
-### 3. Pipelines (`|>`) with `_` Argument Placeholders
-
-Data flows left-to-right using F#-style pipelines that compile to Effect's `pipe`:
-
-- `x |> f` calls `f(x)`
-- `x |> f(a)` calls curried data-last `f(a)(x)` (Effect's standard convention)
-- `x |> f(a, _)` plugs `x` into the `_` slot of an ordinary uncurried function `f(a, x)`
-
-<pre>
-<code class="language-js">
-score =
-  rawInput
-  |> parseScore
-  |> clamp(0, 100, _)
-  |> formatScore(_, "en-US")
-</code>
-</pre>
-
-Point-free composition (`>>`) is intentionally omitted because `flow(f, g)` degrades TypeScript's generic type inference; writing `(x) => x |> f |> g` is nearly as short and preserves full contextual inference.
-
-#### Type-directed pipeline resolution (auto-namespace)
-
-To eliminate repetitive module prefixes (`Array.`, `Option.`, `Effect.`), bare functions in pipelines automatically resolve against the companion module of the piped type:
-
-<pre>
-<code class="language-js">
-# Clean, readable pipelines without repetitive "Array." prefixes:
-topActive =
-  users
-  |> filter((u) => u.active)
-  |> sortBy((u) => u.name)
-  |> take(10)
-  |> map((u) => u.name)
-</code>
-</pre>
-
-The compiler inspects the static type of `users` (`Array<User>`) and lowers to `pipe(users, Array.filter(...), Array.sortBy(...), ...)`, auto-injecting the required `effect/Array` import.
-
----
-
-### 4. Immutable Copy-on-Write Updates: `{ ...spread }` and `mut` (Mutative)
-
-All bindings (`x = 1`), records, and arrays are deeply `readonly` by default. To update data ergonomically without mutating shared references, declarative spreads are paired with imperative `mut` drafts powered by **Mutative** (`create`):
-
-#### Declarative updates with `{ ...base, ... }` (90% of updates)
-
-Shallow overrides emit a plain JS spread (`{ ...todo, completed: true }`). When you use a nested dot-path (`address.city: "Paris"`), the compiler automatically lowers it to Mutative's `create`:
-
-<pre>
-<code class="language-js">
-# Shallow -> `{ ...todo, completed: true }`
-done = { ...todo, completed: true }
-
-# Deep dot-paths -> `create(user, draft => { ... })`
-moved = {
-  ...user
-  age: user.age + 1
-  address.city: "Paris"
-  address.zip: "75001"
-}
-</code>
-</pre>
-
-#### Imperative copy-on-write with `mut` + `=` (10% of updates)
-
-When you need step-by-step updates, array methods (`.push`, `.splice`, `.sort`), or conditional mutations, declare a local `mut` binding or pipe into `|> mut (draft) =>`:
-
-<pre>
-<code class="language-js">
-recordLogin = (user: User) =>
-  mut draft = user
-  draft.visits = draft.visits + 1
-  draft.tags.push("active")
-  match
-    | draft.visits > 10 => draft.tier = "gold"
+updatedTodos = todos
+|> mut (draft) =>
+  draft[0].completed = true
   draft
-
-# Or inline in a pipeline:
-updated =
-  user
-  |> mut (d) => d.tags.push("onboarded")
 </code>
 </pre>
 
-Reassigning with `=` is only valid on a `mut` binding (never on an immutable binding), and `mut` cannot cross closure boundaries — shared or concurrent state across fibers always uses `Effect.Ref`.
+<p>Concurrency uses Effect operations. <code>par</code> runs a group of effects concurrently within the enclosing scope and collects their results. For collections, use <code>Effect.forEach</code> or <code>Effect.all</code> with an explicit concurrency setting when work should be bounded.</p>
 
----
+<p>Reference: <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#mut">mut</a> and <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#par">par</a>.</p>
+</details>
 
-### 5. `effect` Blocks, `error`, and `service`
+<details>
+<summary>JavaScript, TypeScript, JSX, and package interop</summary>
 
-`effect` blocks compile to `Effect.gen(function* () { ... })`, where `<-` is `yield*` and `_ <-` runs an effect for its side effects:
+<p>Use <code>js</code> in an effect block for Promise-returning or throwing JavaScript APIs. Thrown exceptions and rejected Promises become <code>JsInteropError</code> failures. Nullable or optional results are converted to <code>Option</code> by default; use <code>JSNullish</code> when callers must distinguish null from undefined.</p>
+
+<p>Use <code>ts { ... }</code> to embed TypeScript syntax without a FunScript equivalent. Author JSX components in <code>.funx</code>; the generated TSX is checked against the project's TypeScript and React declarations.</p>
 
 <pre>
 <code class="language-js">
-import { Effect, Schedule } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http"
-
-export schema Todo = {
-  id: Int
-  title: NonEmptyString
-  completed: boolean
+fetchData = (url: String) => effect {
+  response &lt;- js fetch(url)
+  body &lt;- js response.json()
+  => body
 }
 
-export fetchTodo = (id: number) =>
-  effect {
-    response &lt;- HttpClient.get("https://jsonplaceholder.typicode.com/todos/{id}")
-    todo &lt;- response |> HttpClientResponse.schemaBodyJson(Todo)
-    { ...todo, completed: true }
-  }
-  |> Effect.retry(Schedule.exponential("100 millis"))
-  |> Effect.provide(FetchHttpClient.layer)
+export Label = (props: { text: JSNullish&lt;String> }) =>
+  match props.text
+    | Success(text) => &lt;span&gt;{text}&lt;/span&gt;
+    | Failure(Null) => &lt;span&gt;Explicitly empty&lt;/span&gt;
+    | Failure(Undefined) => &lt;span&gt;Not provided&lt;/span&gt;
 </code>
 </pre>
 
-A key guardrail in `effect` blocks: **a non-final bare expression is a syntax error**. In raw `Effect.gen`, writing `Console.log("hi")` without `yield*` silently creates an unused `Effect` and never runs it. In FunScript, every non-final line must bind (`=` or `<-`) or discard (`_ <- Console.log("hi")`).
+<p>The Vite plugin compiles <code>.fun</code>/<code>.funx</code> modules. The tooling can generate TypeScript views for other framework integrations and supports Bun builds, esbuild, and the VS Code language server.</p>
 
-#### Direct service calls without context ceremony
+<p>Reference: <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#js">js</a>, <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#ts">ts</a>, <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#jsnullish">JSNullish</a>, and the <a href="https://github.com/de-angelov/funscript/tree/main/editors/vscode">VS Code extension</a>.</p>
+</details>
 
-Instead of manually fetching a service tag before calling its methods (`repo <- UserRepo; user <- repo.find(id)`), calling the service method directly with `<-` automatically resolves the dependency from context and tracks it in the `R` channel:
+<details>
+<summary>CLI and day-to-day tooling</summary>
 
-<pre>
-<code class="language-js">
-export getUser = (id: string) =>
-  effect {
-    user <- UserRepo.find(id)
-    org <- OrgRepo.find(user.orgId)
-    { user, org }
-  }
-</code>
-</pre>
+<p>CLI commands cover project setup, type checking, formatting, compilation, execution, testing, documentation, and the language server. Development servers and package scripts remain part of the surrounding Node, Vite, Vitest, or Bun toolchain.</p>
 
-#### Automatic error union tracking and `orDie` defect demotion
-
-When sequencing operations that fail with different typed errors, Effect automatically tracks the union of errors in the `E` channel (`NotFound | PaymentDeclined | OutOfStock`), and ts-pattern exhaustiveness ensures callers cannot ignore any variant.
-
-When an error represents an invariant violation or unrecoverable defect, `|> orDie` strips it from the `E` channel and demotes it to an Effect defect, auto-resolving to `Effect.orDie`:
-
-<pre>
-<code class="language-js">
-export loadDefaultConfig =
-  effect {
-    config <- ConfigRepo.loadDefault |> orDie
-    config
-  }
-</code>
-</pre>
-
----
-
-### 6. Type-Driven Development with Typed Holes (`???`)
-
-While sketching an implementation, you can drop `???` (or `??? "label"`) into any expression position:
-
-<pre>
-<code class="language-js">
-export checkout = (user: User, cart: Cart): Effect&lt;Receipt, PaymentError> =>
-  effect {
-    total = calculateTotal(cart)
-    ??? "charge payment provider"
-  }
-</code>
-</pre>
-
-The compiler lowers `???` to a `never`-typed throw and queries TypeScript's `checker.getContextualType(node)` and `checker.getSymbolsInScope(node)` to print the exact expected type and local bindings in scope:
+<table>
+<thead><tr><th>Command</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td><code>funscript init</code></td><td>Scaffold a project from a template.</td></tr>
+<tr><td><code>funscript check</code></td><td>Type-check source and optionally apply formatter and pipeline-style fixes.</td></tr>
+<tr><td><code>funscript fmt</code></td><td>Format files, directories, or globs; check or print a diff.</td></tr>
+<tr><td><code>funscript emit</code></td><td>Compile one FunScript file to TypeScript or TSX.</td></tr>
+<tr><td><code>funscript build</code></td><td>Build TypeScript output or bundle a Bun executable.</td></tr>
+<tr><td><code>funscript run</code></td><td>Bundle and run a program with its local FunScript imports.</td></tr>
+<tr><td><code>funscript repl</code></td><td>Explore expressions in an interactive session.</td></tr>
+<tr><td><code>funscript lsp --stdio</code></td><td>Start the Language Server Protocol server.</td></tr>
+<tr><td><code>funscript explain</code></td><td>Show generated help for a language feature or operator.</td></tr>
+<tr><td><code>funscript doc</code></td><td>Generate API docs from source and documentation comments.</td></tr>
+<tr><td><code>funscript doctor</code></td><td>Check project prerequisites and FunScript configuration.</td></tr>
+<tr><td><code>funscript test</code></td><td>Run FunScript and TypeScript tests using Vitest or Bun.</td></tr>
+</tbody>
+</table>
 
 <pre>
 <code class="language-bash">
-warning[funscript/typed-hole]: Unfinished hole `???` ("charge payment provider")
-  --> src/checkout.fun:4:5
-  | Expected type: Effect&lt;Receipt, PaymentError, never>
-  | In scope:
-  |   user  : User
-  |   cart  : Cart
-  |   total : number
+funscript init my-app
+funscript check src
+funscript fmt src
+funscript run src/main.fun
+funscript build src/main.fun
 </code>
 </pre>
 
-Typed holes emit structured warnings while iterating (via `funscript check` and the LSP, so you can run and test other branches) and are a hard error in `funscript build`.
+<p>See the <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/cli.md">CLI reference</a> for flags and command syntax. Use the project's package manager and development server for commands such as <code>dev</code> and <code>preview</code>.</p>
+</details>
 
----
+<details>
+<summary>Editor, language server, and framework workflow</summary>
 
-### 7. The Pit of Success: Guardrails Without Keywords
+<p>The language server publishes diagnostics, hover information, definition/reference navigation, rename, inferred types, pipeline completions, and code actions for supported syntax. VS Code uses the bundled extension; other LSP clients can start <code>funscript lsp --stdio</code>.</p>
 
-The goal is that **the shortest way to write something is also the safe way**. Beyond the syntax above, `funscript check` enforces a few rules that cost zero keywords, each backed by something Effect already ships:
+<p>The Vite plugin compiles FunScript modules in development and production builds. For tooling that consumes TypeScript directly, generate TypeScript views of selected sources. Bun and esbuild provide alternative build paths; tests can run under Vitest or Bun.</p>
 
-<table>
-<thead>
-<tr>
-<th>You cannot...</th>
-<th>Rejected</th>
-<th>Write instead</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Hide time or randomness</td>
-<td><code>Date.now()</code>, <code>Math.random()</code>, <code>performance.now()</code></td>
-<td><code>DateTime.now</code>, <code>Clock.currentTimeMillis</code>, <code>Random.next</code> — controlled by <code>TestClock</code> in tests</td>
-</tr>
-<tr>
-<td>Read config from globals</td>
-<td><code>process.env.PORT</code></td>
-<td><code>Schema.Config("PORT", Port)</code>, <code>Config.redacted("DATABASE_URL")</code></td>
-</tr>
-<tr>
-<td>Run an effect mid-program</td>
-<td><code>Effect.runPromise(...)</code> in a helper</td>
-<td>Return the <code>Effect</code>; <code>export main</code> in an entry module is run once with <code>runMain</code></td>
-</tr>
-<tr>
-<td>Cast past a schema</td>
-<td><code>"1" as UUID</code>, <code>input as User</code></td>
-<td><code>UUID("1")</code> (validated at compile time) or <code>raw |> Schema.decode(User)</code></td>
-</tr>
-</tbody>
-</table>
-
-Time becomes testable without real waiting:
+<p>For example, a project can expose checks and build steps through package scripts:</p>
 
 <pre>
-<code class="language-js">
-export isExpired = (token: Token) =>
-  effect {
-    now &lt;- DateTime.now
-    DateTime.greaterThan(now, token.expiresAt)
+<code class="language-json">
+{
+  "type": "module",
+  "scripts": {
+    "check": "funscript check src",
+    "format": "funscript fmt src",
+    "run": "funscript run src/main.fun",
+    "build": "funscript build src/main.fun",
+    "dev": "vite",
+    "test": "vitest run"
   }
-
-it.effect("expires after one hour", =>
-  effect {
-    token &lt;- issueToken(user)
-    _ &lt;- TestClock.adjust("61 minutes")
-    expired &lt;- isExpired(token)
-    expect(expired).toBe(true)
-  }
-)
+}
 </code>
 </pre>
 
-And every place that crosses from Effect into Promise-land is listed in one reviewed config file (`"entry"` in `funscript.json`) instead of being scattered through the codebase:
+<p>Configuration details are in the <a href="https://github.com/de-angelov/funscript/blob/main/docs/tooling.md">tooling guide</a> and <a href="https://github.com/de-angelov/funscript/tree/main/editors/vscode">VS Code extension documentation</a>.</p>
+</details>
 
-<pre>
-<code class="language-bash">
-src/users.fun:18:5  error  `Effect.runPromise` outside an entry module
-  running here drops typed errors, interruption, and the caller's layers
-  try: return the Effect and let the caller compose it
-</code>
-</pre>
+<details>
+<summary>Runnable examples and generated references</summary>
 
----
+<p>The repository includes examples for schemas, matching, services, HTTP forms, JSX, JavaScript interop, SQLite, pipelines, and concurrency. The project test suite compiles and type-checks them.</p>
 
-### 8. Concurrency: Goroutines & Channels for Free
+<ul>
+  <li><a href="https://github.com/de-angelov/funscript/blob/main/examples/greeter-service.fun">Services and layers</a></li>
+  <li><a href="https://github.com/de-angelov/funscript/blob/main/examples/http-forms-cookies.fun">HTTP forms, cookies, and typed recovery</a></li>
+  <li><a href="https://github.com/de-angelov/funscript/blob/main/examples/js-nullish.fun">JSNullish interop</a></li>
+  <li><a href="https://github.com/de-angelov/funscript/blob/main/examples/order-fulfillment.fun">End-to-end order fulfillment</a></li>
+  <li><a href="https://github.com/de-angelov/funscript/blob/main/examples/todo-dashboard.funx">JSX dashboard</a></li>
+  <li><a href="https://github.com/de-angelov/funscript/blob/main/examples/sqlite-repository.fun">SQLite repository</a></li>
+</ul>
 
-FunScript doesn't need a `go`, `chan`, or `select` keyword. In **Effect v4**, **fibers are green threads (goroutines)**, `Queue` is a channel, `Effect.race` is `select`, and worker pools are structured:
-
-<table>
-<thead>
-<tr>
-<th>Go</th>
-<th>Effect v4</th>
-<th>FunScript</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>go worker()</code></td>
-<td><code>Effect.forkScoped</code></td>
-<td><code>_ &lt;- Effect.forkScoped(worker)</code></td>
-</tr>
-<tr>
-<td><code>chan T</code> (buffered)</td>
-<td><code>Queue.bounded&lt;T>(n)</code></td>
-<td><code>jobs &lt;- Queue.bounded&lt;Job>(100)</code></td>
-</tr>
-<tr>
-<td><code>ch &lt;- v</code> / <code>&lt;-ch</code></td>
-<td><code>Queue.offer</code> / <code>Queue.take</code></td>
-<td><code>_ &lt;- Queue.offer(jobs, j)</code> / <code>j &lt;- Queue.take(jobs)</code></td>
-</tr>
-<tr>
-<td><code>select</code></td>
-<td><code>Effect.race</code></td>
-<td><code>data &lt;- Effect.race(primary, replica)</code></td>
-</tr>
-<tr>
-<td><code>errgroup</code> / pool</td>
-<td><code>Effect.forEach(..., { concurrency })</code></td>
-<td><code>users &lt;- ids |> Effect.forEach(fetch, { concurrency: 8 })</code></td>
-</tr>
-</tbody>
-</table>
-
-Unlike Go goroutines, Effect fibers are **structured**: tied to an enclosing `Scope` or parent fiber. When a scope finishes or a task fails, child fibers are interrupted automatically — no goroutine leaks, and no manual `context.Context` plumbing:
-
-<pre>
-<code class="language-js">
-# Producer / consumer pipeline with 4 background workers
-export pipeline =
-  effect {
-    jobs &lt;- Queue.bounded&lt;Job>(100)
-    _ &lt;- Effect.forkScoped(producer(jobs))
-    _ &lt;- Array.range(1, 4) |> Effect.forEach((id) => Effect.forkScoped(worker(jobs, id)))
-    Effect.never
-  }
-  |> Effect.scoped   # closing the scope cleans up all workers automatically
-</code>
-</pre>
-
----
-
-## Summary Cheat Sheet
-
-<table>
-<thead>
-<tr>
-<th>Construct</th>
-<th>Syntax</th>
-<th>Compiles to</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Immutable binding</td>
-<td><code>x = 1</code></td>
-<td><code>const x = 1;</code></td>
-</tr>
-<tr>
-<td>Local mutable / draft</td>
-<td><code>mut x = user</code> / <code>x.a = 1</code></td>
-<td><code>let</code> / Mutative <code>create(user, ...)</code></td>
-</tr>
-<tr>
-<td>Shallow / deep copy</td>
-<td><code>{ ...u, a.b: 1 }</code></td>
-<td><code>{ ...u, ... }</code> / Mutative <code>create(...)</code></td>
-</tr>
-<tr>
-<td>Function</td>
-<td><code>(a: number, b: number) => a + b</code></td>
-<td><code>(a: number, b: number) => a + b</code></td>
-</tr>
-<tr>
-<td>Pipeline & placeholder</td>
-<td><code>x |> f(a) |> g(1, _)</code></td>
-<td><code>pipe(x, f(a), (__p) => g(1, __p))</code></td>
-</tr>
-<tr>
-<td>Pattern match</td>
-<td><code>match x | A(v) => v</code></td>
-<td><code>match(x).with({ _tag: "A" }, ...).exhaustive()</code></td>
-</tr>
-<tr>
-<td>Boolean match</td>
-<td><code>match | x |> Number.greaterThan(0) => "pos" | _ => "neg"</code></td>
-<td><code>Number.greaterThan(x, 0) ? "pos" : "neg"</code></td>
-</tr>
-<tr>
-<td>Schema & type</td>
-<td><code>schema User = { id: UUID }</code></td>
-<td><code>Schema.Struct(...)</code> + <code>typeof User.Type</code></td>
-</tr>
-<tr>
-<td>Schema constructor</td>
-<td><code>UUID("1")</code> / <code>User({ ... })</code></td>
-<td><code>Schema.UUID.make("1")</code> (literals checked at compile time)</td>
-</tr>
-<tr>
-<td>Tagged union</td>
-<td><code>schema Shape = | Circle(r: number)</code></td>
-<td><code>Data.TaggedEnum</code> + <code>Schema.Union</code></td>
-</tr>
-<tr>
-<td>Typed error</td>
-<td><code>error NotFound(id: UUID)</code></td>
-<td><code>class NotFound extends Schema.TaggedError...</code></td>
-</tr>
-<tr>
-<td>Service</td>
-<td><code>service Repo ...</code></td>
-<td><code>class Repo extends Context.Service...</code></td>
-</tr>
-<tr>
-<td>Direct service call</td>
-<td><code>x &lt;- Repo.find(id)</code></td>
-<td><code>const x = yield* (yield* Repo).find(id);</code></td>
-</tr>
-<tr>
-<td>Effect block</td>
-<td><code>effect { ... }</code> + <code>x &lt;- eff</code></td>
-<td><code>Effect.gen(function* () { const x = yield* eff; })</code></td>
-</tr>
-<tr>
-<td>Defect demotion</td>
-<td><code>eff |> orDie</code></td>
-<td><code>pipe(eff, Effect.orDie)</code></td>
-</tr>
-<tr>
-<td>Fork / channel</td>
-<td><code>forkScoped(eff)</code> / <code>Queue.bounded(n)</code></td>
-<td>Structured green thread / buffered channel</td>
-</tr>
-<tr>
-<td>Typed hole</td>
-<td><code>??? "todo"</code></td>
-<td><code>never</code> throw + contextual type diagnostic</td>
-</tr>
-</tbody>
-</table>
+<p>See the <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md">language reference</a>, <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/cli.md">CLI reference</a>, and <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/examples.md">example inventory</a> for the full catalogs.</p>
+</details>

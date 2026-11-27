@@ -15,11 +15,22 @@
 			.filter(x => x !== "");
 	}
 
-	var themes = ['light', 'purple'];
+	var themes = ['light', 'purple', 'monochrome'];
+	var themeLabels = {
+		light: 'Light',
+		purple: 'Purple',
+		monochrome: 'Black and white'
+	};
 
 	function applyTheme(theme) {
 		document.documentElement.setAttribute('data-theme', theme);
 		try { localStorage.setItem('theme', theme); } catch (e) {}
+		var themeButton = document.querySelector('.header__icon');
+		if (themeButton) {
+			var label = 'Current theme: ' + (themeLabels[theme] || theme) + '. Click to cycle themes.';
+			themeButton.setAttribute('aria-label', label);
+			themeButton.setAttribute('title', label);
+		}
 	}
 
 	function initTheme() {
@@ -57,6 +68,12 @@
 			header.classList.remove('shine-effect');
 			void header.offsetWidth;
 			header.classList.add('shine-effect');
+		})
+		headerIcon.addEventListener('keydown', function (event) {
+			if (event.key === 'Enter' || event.key === ' ') {
+				event.preventDefault();
+				headerIcon.click();
+			}
 		})
 	}
 
