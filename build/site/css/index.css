@@ -37,7 +37,6 @@ main{
 a {
   text-decoration: none;
   color: var(--link-color, var(--primary-color));
-  text-shadow: var(--link-shadow, none);
   transition: color 0.2s ease, background-color 0.25s ease;
 }
 
@@ -46,7 +45,6 @@ a:hover {
   text-decoration: underline;
   text-decoration-thickness: 0.08em;
   text-underline-offset: 0.18em;
-  text-shadow: var(--link-hover-shadow, none);
 }
 
 a:focus-visible,
@@ -521,9 +519,12 @@ b {
   --background-blend: normal;
   --panel-blur: 14px;
   --panel-saturation: 100%;
-  --link-color: #C9C9C9;
-  --link-shadow: 0 0 28px rgba(220, 220, 220, 0.2), 0 0 10px rgba(255, 255, 255, 0.2);
-  --link-hover-color: #F0F0F0;
-  --link-hover-shadow: 0 0 9px rgba(220, 220, 220, 0.2);
   --filter-tab-bg-color: var(--nav-bg-color);
 }
+
+[data-theme="monochrome"] main a {
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.18em;
+}
+

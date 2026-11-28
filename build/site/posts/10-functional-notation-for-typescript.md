@@ -4,15 +4,11 @@ tags: ["2026", "Programming"]
 date: Oct 30, 2026
 ---
 
-In 2010, <a href="https://coffeescript.org/"><strong>CoffeeScript</strong></a> made a clear pitch: “It’s just JavaScript.” It replaced much of JavaScript’s punctuation-heavy syntax with indentation and concise expressions, while compiling to JavaScript and keeping access to its libraries. ES2015 later added features such as arrow functions and destructuring, but it did not address the type-level and functional patterns explored here.
+<a href="https://coffeescript.org/"><strong>CoffeeScript</strong></a> made JavaScript feel lighter to write while keeping its runtime and ecosystem. FunScript takes a similar approach to functional TypeScript.
 
-Today, TypeScript applications can use **Effect**, **ts-pattern**, and **Mutative** for typed effects and errors, dependency injection, schema validation, exhaustive matching, concurrency, and immutable updates. The friction is often in expressing those patterns: generator functions with repeated <code>yield*</code>, chained match calls, separate schema and type declarations, and tagged error classes can make the control flow harder to scan.
+TypeScript already has strong functional building blocks: <a href="https://effect.website/"><strong>Effect</strong></a> for typed effects, errors, and services; <a href="https://github.com/gvergnaud/ts-pattern"><strong>ts-pattern</strong></a> for exhaustive matching; and <a href="https://mutative.js.org/"><strong>Mutative</strong></a> for immutable updates. FunScript uses these libraries rather than replacing their runtime behavior. The friction is often the syntax around them: repeated <code>yield*</code>, chained matches, or separate schema and type declarations.
 
-A **pit of success** is a design where the usual way of working naturally leads to code that is checked and consistent. It does not guarantee correctness; it makes the supported path easier to follow. For FunScript, that path is to write typed expressions in <code>.fun</code>, use Effect and existing libraries for runtime behavior, and run <code>funscript check</code> to type-check through TypeScript with diagnostics mapped to the source. The formatter and language server support the same syntax, while <code>js</code> and <code>ts { ... }</code> mark code that crosses into JavaScript or TypeScript directly.
-
-**FunScript applies that idea to functional TypeScript:** CoffeeScript-style indentation with an expression-oriented notation, compiled to TypeScript. The goal is to reduce syntax overhead while retaining TypeScript’s checker and the JavaScript ecosystem, without adding a separate runtime.
-
-<p><strong>FunScript is an experimental compiler and toolchain.</strong> This guide summarizes the language and CLI references and links to runnable examples. The linked generated references are the canonical source for syntax and command details.</p>
+FunScript is a small, tidy language for composing those libraries. It adds syntax such as pipelines (<code>|&gt;</code> and <code>|&gt;&gt;</code>), <code>match</code>, and <code>catch</code> so functional code reads as one flow, then compiles to TypeScript for checking and execution with no added runtime. Its **pit of success** goal is to make the well-typed, composable path the natural one to write. Think of it as <a href="https://www.oreilly.com/library/view/javascript-the-good/9780596517748/"><em>JavaScript: The Good Parts</em></a> for functional TypeScript.
 
 <details>
 <summary>At a glance: design and current status</summary>
