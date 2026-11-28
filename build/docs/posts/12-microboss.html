@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+  
+  <head profile="http://www.w3.org/2005/10/profile">
+      <meta charset="UTF-8">
+      <meta name="description" content="Personal blog">
+      <meta name="author" content="Denis Angelov">
+      <meta name=viewport content="width=device-width, initial-scale=1">
+      <title>Microboss: A Focused Development Setup for the Micro Editor</title>
+      <script>(function(){try{var t=localStorage.getItem('theme');if(t&&['light','purple','monochrome'].indexOf(t)>=0)document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+      <link rel="stylesheet" href="/css/reset.css">
+      <link rel="stylesheet" href="/css/prism.css">
+      <link rel="stylesheet" href="/css/index.1d81543a-e6b5-5a83-91aa-760054580d0c.css">
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto+Slab">
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto">
+  </head>
+  <body>
+  <div class="main-container">
+    <header>
+      <div class="header__icon" aria-label="Cycle theme" role="button" tabindex="0">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M3.91762 8.03672C3.32984 9.2334 3 10.5794 3 12C3 16.9705 7.02944 21 12 21C13.4216 21 14.7684 20.6697 15.9657 20.0812C16.8385 20.4545 17.6848 20.6993 18.4564 20.7622C19.3582 20.8357 20.3 20.6666 20.9818 19.9848C21.7339 19.2327 21.8625 18.169 21.7279 17.1728C21.6052 16.2639 21.2481 15.2539 20.726 14.2116C20.9051 13.5031 21 12.762 21 12C21 7.02942 16.9706 2.99998 12 2.99998C11.2389 2.99998 10.4987 3.09467 9.79103 3.27331C8.7474 2.74993 7.73605 2.39184 6.8261 2.26846C5.82897 2.13327 4.76406 2.26141 4.01121 3.01425C3.3287 3.69676 3.16001 4.63968 3.2341 5.54245C3.29752 6.31512 3.54313 7.16259 3.91762 8.03672ZM5.3224 5.96587C5.2734 5.75333 5.24204 5.55727 5.2274 5.37885C5.17928 4.79255 5.31727 4.53661 5.42543 4.42846C5.54452 4.30937 5.84797 4.15415 6.55739 4.25033C6.75482 4.2771 6.96951 4.32201 7.2 4.38559C6.50364 4.82539 5.87203 5.35796 5.3224 5.96587ZM19.6124 16.8031C19.6751 17.0317 19.7195 17.2446 19.7459 17.4405C19.8416 18.1487 19.6865 18.4516 19.5676 18.5706C19.4595 18.6786 19.204 18.8165 18.6189 18.7688C18.4419 18.7543 18.2475 18.7234 18.0368 18.6751C18.6427 18.1269 19.1736 17.4972 19.6124 16.8031ZM15.8812 17.8265C14.2046 16.9483 12.2571 15.5027 10.3752 13.6209C8.4954 11.7411 7.05092 9.79573 6.17241 8.1204C7.06357 6.78477 8.40124 5.77324 9.96933 5.29879C10.6108 5.10469 11.2923 4.99998 12 4.99998C15.866 4.99998 19 8.13399 19 12C19 12.7084 18.8951 13.3905 18.7006 14.0326C18.2261 15.5992 17.2155 16.9357 15.8812 17.8265ZM13.6052 18.8153C13.0901 18.9361 12.5528 19 12 19C8.13401 19 5 15.866 5 12C5 11.4478 5.06377 10.911 5.18429 10.3964C6.14883 11.9131 7.43475 13.5089 8.96096 15.0351C10.489 16.5631 12.0868 17.8503 13.6052 18.8153Z" />
+      </svg>
+    </div>
+      <nav class="header__nav shine-effect">
+        <a id="home" href="/index.html">home</a>
+        <a id="blog" href="/blog.html">blog</a>
+        <!-- <a id="cv" href="/cv.html">cv</a> -->
+      </nav>
+    </header>    <div class="post__back">
+
+      <a href="/blog.html" class="post__back-button"> < Back </a>
+    
+    </div>
+    <main>
+      <div class="wrapper">
+        <div class="masthead">
+          <div class="post__tags">
+            Nov 28, 2026 &lt 2026 | Programming &gt
+          </div>
+          <h1 class="fade-up-effect">
+            Microboss: A Focused Development Setup for the Micro Editor 
+          </h1>
+    
+        </div>
+      </div>
+      <article class="post">
+        <p><a href="https://micro-editor.github.io/">Micro</a> is a terminal
+text editor designed to be approachable and comfortable to use. It runs
+in the terminal you already have open, whether that is a local shell,
+tmux, or an SSH session. It is an editor rather than a full IDE, so
+setting it up for a particular development workflow can mean choosing
+plugins, configuring language servers, and keeping those pieces working
+together.</p>
+<p><a href="https://github.com/de-angelov/microboss">Microboss</a>
+packages that setup for TypeScript, React, and Angular work. The idea is
+inspired by editor distributions such as <a
+href="https://www.lazyvim.org/">LazyVim</a>: combine an editor with a
+considered set of defaults, plugins, keybindings, and language tools so
+a new installation feels coherent from the start. Microboss borrows that
+distribution model for Micro; it is not a Vim configuration or a fork of
+the editor.</p>
+<p>The goal is deliberately simple: open a project in the terminal and
+get a useful coding setup without spending the afternoon assembling one.
+Microboss aims to provide file navigation, fuzzy finding, familiar
+shortcuts, and language-server support, with pinned tools and an
+isolated configuration that leaves an existing Micro setup alone. Its
+<code>install</code>, <code>update</code>, and <code>doctor</code>
+commands are meant to make setup and repair explicit.</p>
+<p>Microboss is still in development, and the repository is the place to
+follow its plan and implementation.</p>
+        <br>
+        <br>
+      </article>
+    </main>
+    <footer>
+      © 2026  Denis Angelov. All rights reserved.
+    </footer>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+    <script src="/js/index.1d81543a-e6b5-5a83-91aa-760054580d0c.js"></script>
+    <script src="/js/prism.js"></script>  </div>
+  </body>
+</html>
