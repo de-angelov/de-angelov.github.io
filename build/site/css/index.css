@@ -391,6 +391,30 @@ b {
   padding-right: var(--padding);
 }
 
+.post table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: var(--padding) 0;
+  font-size: 0.95rem;
+}
+
+.post th,
+.post td {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.3));
+  text-align: left;
+  vertical-align: top;
+}
+
+.post th {
+  background-color: var(--nav-bg-color);
+  font-weight: bold;
+}
+
+.post tbody tr:nth-child(even) td {
+  background-color: var(--main-bg-color, transparent);
+}
+
 .tag-list{
   padding: var(--padding);
   display: flex;
@@ -502,6 +526,7 @@ b {
   --shadow: 0 3px 10px rgb(0 0 0 / 0.36);
   --background-image: radial-gradient(ellipse at 16% 12%, rgba(192, 132, 252, 0.2), transparent 42%), radial-gradient(ellipse at 84% 78%, rgba(107, 69, 145, 0.26), transparent 46%), url("/images/background.svg");
   --background-blend: normal;
+  --filter-tab-bg-color: var(--nav-bg-color);
 }
 
 [data-theme="monochrome"] {
