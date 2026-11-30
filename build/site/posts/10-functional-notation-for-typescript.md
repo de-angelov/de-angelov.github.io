@@ -304,6 +304,23 @@ export fetchDashboard = (userId: String) =>
 </code>
 </pre>
 
+<p>For long-running workers, fork a fiber into a scope so it is interrupted and its finalizers run when the scope closes:</p>
+
+<pre>
+<code class="language-js">
+export pipeline =
+  effect {
+    jobs <- Queue.bounded<Job>(100)
+    _ <- Effect.forkScoped(producer(jobs))
+    _ <- Effect.forkScoped(worker(jobs))
+    Effect.Never
+  }
+  |> Effect.scoped
+</code>
+</pre>
+
+<p><code>Effect.forkDetach</code> creates a fiber that nobody owns; it keeps running after its caller is interrupted. Use it only in <code>entry</code> modules for genuine background daemons, and prefer <code>forkScoped</code> or <code>Layer.effectDiscard(Effect.forkScoped(...))</code> otherwise. <code>Effect.forkChild</code> ties a fiber to its parent fiber as a middle option.</p>
+
 <p>Reference: <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md#mut">mut</a> and <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md#par">par</a>.</p>
 </details>
 
