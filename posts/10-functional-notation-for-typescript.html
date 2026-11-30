@@ -6,11 +6,11 @@
       <meta name="description" content="Personal blog">
       <meta name="author" content="Denis Angelov">
       <meta name=viewport content="width=device-width, initial-scale=1">
-      <title>FunScript: Reinventing Functional CoffeeScript</title>
+      <title>FunkScript: Reinventing Functional CoffeeScript</title>
       <script>(function(){try{var t=localStorage.getItem('theme');if(t&&['light','purple','monochrome'].indexOf(t)>=0)document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
       <link rel="stylesheet" href="/css/reset.css">
       <link rel="stylesheet" href="/css/prism.css">
-      <link rel="stylesheet" href="/css/index.1d81543a-e6b5-5a83-91aa-760054580d0c.css">
+      <link rel="stylesheet" href="/css/index.64c6739b-a9f0-5734-89b1-168934d42e38.css">
       <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto+Slab">
       <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto">
   </head>
@@ -39,61 +39,78 @@
             Oct 30, 2026 &lt 2026 | Programming &gt
           </div>
           <h1 class="fade-up-effect">
-            FunScript: Reinventing Functional CoffeeScript 
+            FunkScript: Reinventing Functional CoffeeScript 
           </h1>
     
         </div>
       </div>
       <article class="post">
         <p><a href="https://coffeescript.org/"><strong>CoffeeScript</strong></a>
-made JavaScript feel lighter to write while keeping its runtime and
-ecosystem. FunScript takes a similar approach to functional
-TypeScript.</p>
+made JavaScript lighter to write without replacing its runtime or
+ecosystem. FunkScript does the same for functional TypeScript.</p>
 <p>TypeScript already has strong functional building blocks:
 <a href="https://effect.website/"><strong>Effect</strong></a> for typed
 effects, errors, and services;
 <a href="https://github.com/gvergnaud/ts-pattern"><strong>ts-pattern</strong></a>
 for exhaustive matching; and
 <a href="https://mutative.js.org/"><strong>Mutative</strong></a> for
-immutable updates. FunScript uses these libraries rather than replacing
-their runtime behavior. The friction is often the syntax around them:
-repeated <code>yield*</code>, chained matches, or separate schema and
-type declarations.</p>
-<p>FunScript is a small, tidy language for composing those libraries. It
-adds syntax such as pipelines (<code>|&gt;</code> and
-<code>|&gt;&gt;</code>), <code>match</code>, and <code>catch</code> so
-functional code reads as one flow, then compiles to TypeScript for
-checking and execution with no added runtime. Its <strong>pit of
-success</strong> goal is to make the well-typed, composable path the
-natural one to write. Think of it as
-<a href="https://www.oreilly.com/library/view/javascript-the-good/9780596517748/"><em>JavaScript:
-The Good Parts</em></a> for functional TypeScript.</p>
+immutable updates. FunkScript composes them rather than replacing them.
+The friction is the syntax around them: repeated <code>yield*</code>,
+chained matches, and separate schema and type declarations.</p>
+<p>FunkScript adds pipelines (<code>|&gt;</code> and
+<code>|&gt;&gt;</code>), <code>match</code>, <code>catch</code>, and
+schema declarations, then compiles to readable TypeScript. JavaScript
+interop and callback code rely on small helpers from the
+<code>funkscript</code> package. The goal is a notation that makes the
+typed, composable path the easiest one to write, not a replacement
+runtime or standard library.</p>
+<p><strong>Try FunkScript:</strong> The compiler is experimental and published on <a href="https://www.npmjs.com/package/funkscript">npm</a>. It requires Node 20 or newer. Scaffold a project with <code>npx</code>:</p>
+<pre><code class="language-bash">npx funkscript init my-app
+cd my-app
+npm install
+npm run run</code></pre>
+<p>Local source modules can be imported directly with <code>.fun</code>, <code>.funx</code>, or <code>.ts</code> extensions. The compiler emits the corresponding JavaScript module specifiers. The older <code>funscript</code> command remains available as an alias.</p>
+<p>Code snippets below omit imports; the linked examples are complete programs.</p>
 <details>
 <summary>At a glance: design and current status</summary>
 
-<h3>Language and compilation model</h3>
+<p><strong>Current limits:</strong> the language and tooling are experimental. Most runtime behavior comes from Effect and the JavaScript ecosystem; FunkScript is not a framework or test runner, and the VS Code extension is not yet on the Marketplace.</p>
 
-<p>FunScript is an indentation-based source language for TypeScript projects. Files ending in <code>.fun</code> compile to TypeScript; <code>.funx</code> files compile to TSX. TypeScript remains responsible for checking the emitted code, and application dependencies provide runtime behavior.</p>
+<h3>Compiled output</h3>
 
-<ul>
-  <li><strong>Effect:</strong> supplies effect values, typed failures, services, layers, concurrency, and resource handling.</li>
-  <li><strong>TypeScript:</strong> checks emitted code; compiler diagnostics are mapped to the FunScript source.</li>
-  <li><strong>Libraries:</strong> Effect, ts-pattern, Mutative, and other JavaScript packages provide runtime implementations.</li>
-  <li><strong>Interop:</strong> <code>js</code> marks Promise and throwing JavaScript calls; <code>ts { ... }</code> embeds TypeScript expressions or types.</li>
-</ul>
+<p>FunkScript emits ordinary TypeScript and TSX. A <code>match</code> becomes an exhaustive <code>ts-pattern</code> match:</p>
 
-<p>The compiler includes a formatter, language server, VS Code extension, Vite and Bun integrations, and CLI commands for checking, emitting, building, running, and documenting projects.</p>
+<pre>
+<code class="language-js">
+export area = (shape: Shape) =>
+  match shape
+    | Circle(radius) => Math.PI * radius * radius
+    | Rectangle(width, height) => width * height
+</code>
+</pre>
 
-<p><a href="https://github.com/de-angelov/funscript">Source repository</a> · <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md">Generated language reference</a> · <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/cli.md">Generated CLI reference</a></p>
+<pre>
+<code class="language-ts">
+// imports omitted
+export const area = (shape: Shape) => {
+  return match(shape)
+    .with({ _tag: "Circle" }, ({ radius }) => ((Math.PI * radius) * radius))
+    .with({ _tag: "Rectangle" }, ({ width, height }) => (width * height))
+    .exhaustive();
+};
+</code>
+</pre>
+
+<p><a href="https://github.com/de-angelov/FunkScript">Source repository</a> · <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md">Generated language reference</a> · <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/cli.md">Generated CLI reference</a></p>
 </details>
 <details>
-<summary>Case study: the same login app in Effect and FunScript</summary>
+<summary>Case study: the same login app in Effect and FunkScript</summary>
 
-<p>Both repositories implement registration, login, session cookies, logout, and a PostgreSQL-backed protected page. One uses TypeScript directly; the other uses <code>.fun</code>/<code>.funx</code> source compiled to TypeScript/TSX. Both use Effect, though their HTTP and Effect APIs differ.</p>
+<p>Both repositories implement registration, login, session cookies, logout, and a PostgreSQL-backed protected page. One is written in TypeScript; the other in <code>.fun</code>/<code>.funx</code> source compiled to TypeScript/TSX. Both use Effect, though the TypeScript app uses Effect 3 and the FunkScript app uses Effect 4; their HTTP APIs also differ.</p>
 
 <h3>Registration flow</h3>
 
-<p>The FunScript handler sequences form decoding, registration, and session creation in an <code>effect</code> block. The shared <code>handleAuthErrors</code> function maps typed failures to HTTP responses:</p>
+<p>The FunkScript handler sequences form decoding, registration, and session creation in an <code>effect</code> block. The shared <code>handleAuthErrors</code> function maps typed failures to HTTP responses:</p>
 
 <pre>
 <code class="language-js">
@@ -121,28 +138,26 @@ HttpRouter.post("/register", handleAppError(register()));
 </code>
 </pre>
 
-<p>In FunScript, <code>catch</code> matches tagged failures and <code>|&gt;&gt; sync</code> lifts each response constructor into an Effect. In TypeScript, <code>Effect.catchTags</code> selects the same error tags and each handler returns <code>Effect.succeed</code>.</p>
+<p>In FunkScript, <code>catch</code> matches tagged failures and <code>|&gt;&gt; sync</code> lifts each response constructor into an Effect. In TypeScript, <code>Effect.catchTags</code> selects the same error tags and each handler returns <code>Effect.succeed</code>.</p>
 
 <h3>Source size</h3>
 
 <table>
-<thead><tr><th>Scope</th><th>FunScript</th><th>TypeScript + Effect</th><th>Difference</th></tr></thead>
+<thead><tr><th>Scope</th><th>FunkScript</th><th>TypeScript + Effect</th><th>Difference</th></tr></thead>
 <tbody>
 <tr><td>Auth and HTTP modules</td><td>181 lines</td><td>292 lines</td><td>111 fewer (38%)</td></tr>
-<tr><td>All application source modules</td><td>492 lines across 8 files</td><td>819 lines across 9 files</td><td>327 fewer (40%)</td></tr>
+<tr><td>All application source modules</td><td>492 lines (8 files)</td><td>819 lines (9 files)</td><td>327 fewer (40%)</td></tr>
 </tbody>
 </table>
 
-<p>Counts use physical lines in <code>src/*.fun</code>/<code>src/*.funx</code> and <code>src/*.ts</code>/<code>src/*.tsx</code>, including blank lines and comments. Generated files, dependencies, and configuration are excluded. The auth/HTTP row counts only <code>auth</code> and <code>http</code>; percentages use the TypeScript count as the denominator.</p>
+<p>Counts use physical lines in <code>src/*.fun</code>/<code>src/*.funx</code> and <code>src/*.ts</code>/<code>src/*.tsx</code>, including blank lines and comments. Generated files and dependencies are excluded. This is an illustrative comparison, not a benchmark: the Effect versions and HTTP APIs differ, and line count does not measure runtime behavior. The compiled output is TypeScript and is checked by TypeScript.</p>
 
-<p>These counts describe the current repositories; they are not a language-wide benchmark. The implementations differ in HTTP APIs, password hashing, and page/static-file handling, so line counts do not isolate syntax or measure runtime behavior. They show only that these FunScript source files are shorter by this counting method. The compiled output is TypeScript and is checked by TypeScript.</p>
-
-<p>Compare the source directly: <a href="https://github.com/de-angelov/funscript-user-login/blob/main/src/http.fun">FunScript HTTP handlers</a>, <a href="https://github.com/de-angelov/funscript-user-login/blob/main/src/auth.fun">FunScript auth service</a>, <a href="https://github.com/de-angelov/effect-user-login/blob/main/src/http.ts">TypeScript HTTP handlers</a>, and <a href="https://github.com/de-angelov/effect-user-login/blob/main/src/auth.ts">TypeScript auth service</a>.</p>
+<p>Compare the source directly: <a href="https://github.com/de-angelov/funscript-user-login/blob/main/src/http.fun">FunkScript HTTP handlers</a>, <a href="https://github.com/de-angelov/funscript-user-login/blob/main/src/auth.fun">FunkScript auth service</a>, <a href="https://github.com/de-angelov/effect-user-login/blob/main/src/http.ts">TypeScript HTTP handlers</a>, and <a href="https://github.com/de-angelov/effect-user-login/blob/main/src/auth.ts">TypeScript auth service</a>.</p>
 </details>
 <details>
 <summary>Language quick reference: bindings, functions, records, and pipelines</summary>
 
-<p>The examples below cover common bindings, function, record, array, and pipeline forms.</p>
+<p>The examples cover bindings, functions, records, arrays, and pipelines.</p>
 
 <pre>
 <code class="language-js">
@@ -167,11 +182,9 @@ result
 </code>
 </pre>
 
-<p>Functions use arrow syntax. A block-bodied function returns its final expression; inside an effect block, <code>=&gt; value</code> returns a value from the block. Records are immutable by default. The compiler resolves an unqualified pipeline stage when the input type identifies a single applicable companion function.</p>
+<p>Bindings are immutable. Functions use arrow syntax. A block whose body is a single expression returns that expression; multi-statement bodies require an explicit <code>=&gt; value</code> return. Records are immutable by default. In a pipeline, a bare stage such as <code>filter</code> or <code>map</code> resolves to the companion function for the input type when the match is unambiguous.</p>
 
-<p><strong>Core syntax:</strong> <code>name = value</code>, <code>(x: Type) =&gt; expression</code>, <code>{ field: value }</code>, <code>match value | Pattern =&gt; result</code>, and <code>value |&gt; function(args)</code>.</p>
-
-<p>See the full <a href="https://github.com/de-angelov/funscript/blob/main/docs/syntax.md">syntax guide</a> and <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md">generated language reference</a>.</p>
+<p>See the full <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/syntax.md">syntax guide</a> and <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md">generated language reference</a>.</p>
 </details>
 <details>
 <summary>Schemas, validation, tagged unions, and domain types</summary>
@@ -197,9 +210,9 @@ export describe = (shape: Shape) =>
 </code>
 </pre>
 
-<p>Schema declarations define decoders; they do not validate values until a decode operation runs. Decode untrusted input at the boundary before using it as domain data. Tagged unions can be exhaustively matched, and refinements can enforce constraints such as string length or numeric range.</p>
+<p>Schemas do not validate until you decode. Decode untrusted input at the boundary before treating it as domain data. Tagged unions are exhaustively matched, and refinements enforce constraints such as string length or numeric range.</p>
 
-<p>Reference: <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#schema">schema</a>, <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#schemainput">SchemaInput</a>, and <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/examples.md">schema examples</a>.</p>
+<p>Reference: <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md#schema">schema</a>, <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md#schemainput">SchemaInput</a>, and <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/examples.md">schema examples</a>.</p>
 </details>
 <details>
 <summary>Matching, Result, and JavaScript nullish values</summary>
@@ -227,9 +240,15 @@ export describe = (value: JSNullish&lt;String>) =>
 </code>
 </pre>
 
-<p>For <code>JSNullish</code>, <code>Success</code> matches the non-nullish value, while <code>Failure(Null)</code> and <code>Failure(Undefined)</code> match the two absence cases. These are compiler patterns, not an Effect <code>Result</code>; the runtime value remains <code>T | null | undefined</code>. The type alias does not validate input. To pass a literal null or undefined to a JavaScript API, write it explicitly in <code>ts { ... }</code>.</p>
+<ul>
+  <li><code>Success(value)</code> matches a non-nullish value.</li>
+  <li><code>Failure(Null)</code> matches <code>null</code>.</li>
+  <li><code>Failure(Undefined)</code> matches <code>undefined</code>.</li>
+</ul>
 
-<p>Example: <a href="https://github.com/de-angelov/funscript/blob/main/examples/js-nullish.fun">JS nullish matching</a>. See also <a href="https://github.com/de-angelov/funscript/blob/main/docs/optional-arguments.md">optional arguments and JS interop</a>.</p>
+<p>These are compiler patterns, not an Effect <code>Result</code>; the runtime value remains <code>T | null | undefined</code>. The type alias does not validate input. To pass a literal <code>null</code> or <code>undefined</code> to a JavaScript API, write it explicitly in <code>ts { ... }</code>.</p>
+
+<p>Example: <a href="https://github.com/de-angelov/FunkScript/blob/main/examples/js-nullish.fun">JS nullish matching</a>. See also <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/optional-arguments.md">optional arguments and JS interop</a>.</p>
 </details>
 <details>
 <summary>Effects, typed errors, catch, services, and layers</summary>
@@ -253,7 +272,7 @@ loadUser = (id: String) =>
 </code>
 </pre>
 
-<p><code>catch</code> handles selected tagged failures; unmatched failures propagate. Each branch must return an Effect. It handles the typed failure channel, not defects or fiber interruption. As a pipeline stage, it can be followed by other operations on the recovered Effect.</p>
+<p><code>catch</code> handles selected tagged failures; unmatched failures propagate. Each branch must return an Effect. It handles the typed failure channel, not defects or fiber interruption.</p>
 
 <p>A <code>service</code> declares an interface to be provided through the Effect context. A <code>Layer</code> supplies its implementation. Service calls inside an effect block add their requirements to the effect's environment type until a layer provides them.</p>
 
@@ -275,12 +294,12 @@ export main =
 </code>
 </pre>
 
-<p>Examples: <a href="https://github.com/de-angelov/funscript/blob/main/examples/greeter-service.fun">services and layers</a> and <a href="https://github.com/de-angelov/funscript/blob/main/examples/http-forms-cookies.fun">HTTP forms, validation, cookies, and recovery</a>. Reference: <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#catch">catch</a>.</p>
+<p>Examples: <a href="https://github.com/de-angelov/FunkScript/blob/main/examples/greeter-service.fun">services and layers</a> and <a href="https://github.com/de-angelov/FunkScript/blob/main/examples/http-forms-cookies.fun">HTTP forms, validation, cookies, and recovery</a>. Reference: <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md#catch">catch</a>.</p>
 </details>
 <details>
 <summary>Pipelines and deferred pipelines: <code>|&gt;</code> and <code>|&gt;&gt;</code></summary>
 
-<p><code>|&gt;</code> passes its left operand as an argument to the right-hand function. <code>|&gt;&gt;</code> wraps the left operand in a zero-argument thunk and passes that thunk to the right-hand function.</p>
+<p><code>|&gt;</code> feeds its left operand into the right-hand function: <code>value |&gt; f</code> calls <code>f(value)</code>, and <code>value |&gt; f(a)</code> calls the curried <code>f(a)(value)</code>. <code>|&gt;&gt;</code> wraps the left operand in a zero-argument thunk and passes that thunk to the right-hand function.</p>
 
 <pre>
 <code class="language-js">
@@ -296,12 +315,12 @@ expensiveLookup(userId)
 </code>
 </pre>
 
-<p><code>|&gt;&gt;</code> wraps the complete pipeline to its left, so evaluation is deferred until the receiving function invokes the thunk. It replaces an explicit <code>() =&gt; expression</code> at that call site; it does not compose two functions into a new function.</p>
+<p><code>|&gt;&gt;</code> wraps the complete pipeline to its left, so evaluation is deferred until the receiving function invokes the thunk. Use it when an API expects a thunk, such as <code>Effect.sync</code> or a lazy callback. It replaces an explicit <code>() =&gt; expression</code> at that call site; it does not compose two functions into a new function.</p>
 
-<p>Reference: <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md">language operators</a>. Example: <a href="https://github.com/de-angelov/funscript/blob/main/examples/pipeline-helpers.fun">pipeline helpers</a>.</p>
+<p>Reference: <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md">language operators</a>. Example: <a href="https://github.com/de-angelov/FunkScript/blob/main/examples/pipeline-helpers.fun">pipeline helpers</a>.</p>
 </details>
 <details>
-<summary>Immutable updates, controlled mutation, and structured concurrency</summary>
+<summary>Immutable updates and structured concurrency</summary>
 
 <p>Records and arrays are immutable by default. Use a record spread for a direct update. Use <code>mut</code> for a sequence of draft edits; the compiler emits a Mutative update that returns a changed copy.</p>
 
@@ -316,16 +335,26 @@ updatedTodos = todos
 </code>
 </pre>
 
-<p>Concurrency uses Effect operations. <code>par</code> runs a group of effects concurrently within the enclosing scope and collects their results. For collections, use <code>Effect.forEach</code> or <code>Effect.all</code> with an explicit concurrency setting when work should be bounded.</p>
+<p><code>par</code> runs a group of effects concurrently and returns their results. For collections, use <code>Effect.forEach</code> or <code>Effect.all</code> with an explicit concurrency limit when work should be bounded.</p>
 
-<p>Reference: <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#mut">mut</a> and <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#par">par</a>.</p>
+<pre>
+<code class="language-js">
+export fetchDashboard = (userId: String) =>
+  par {
+    user <- fetchUser(userId)
+    orders <- fetchOrders(userId)
+  }
+</code>
+</pre>
+
+<p>Reference: <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md#mut">mut</a> and <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md#par">par</a>.</p>
 </details>
 <details>
 <summary>JavaScript, TypeScript, JSX, and package interop</summary>
 
 <p>Use <code>js</code> in an effect block for Promise-returning or throwing JavaScript APIs. Thrown exceptions and rejected Promises become <code>JsInteropError</code> failures. Nullable or optional results are converted to <code>Option</code> by default; use <code>JSNullish</code> when callers must distinguish null from undefined.</p>
 
-<p>Use <code>ts { ... }</code> to embed TypeScript syntax without a FunScript equivalent. Author JSX components in <code>.funx</code>; the generated TSX is checked against the project's TypeScript and React declarations.</p>
+<p>Use <code>ts { ... }</code> to embed TypeScript syntax without a FunkScript equivalent. Author JSX components in <code>.funx</code>; the generated TSX is checked against the project's TypeScript and React declarations.</p>
 
 <pre>
 <code class="language-js">
@@ -343,51 +372,37 @@ export Label = (props: { text: JSNullish&lt;String> }) =>
 </code>
 </pre>
 
-<p>The Vite plugin compiles <code>.fun</code>/<code>.funx</code> modules. The tooling can generate TypeScript views for other framework integrations and supports Bun builds, esbuild, and the VS Code language server.</p>
-
-<p>Reference: <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#js">js</a>, <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#ts">ts</a>, <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md#jsnullish">JSNullish</a>, and the <a href="https://github.com/de-angelov/funscript/tree/main/editors/vscode">VS Code extension</a>.</p>
+<p>Reference: <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md#js">js</a>, <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md#ts">ts</a>, <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md#jsnullish">JSNullish</a>, and the <a href="https://github.com/de-angelov/FunkScript/tree/main/editors/vscode">VS Code extension</a>.</p>
 </details>
 <details>
 <summary>CLI and day-to-day tooling</summary>
 
-<p>CLI commands cover project setup, type checking, formatting, compilation, execution, testing, documentation, and the language server. Development servers and package scripts remain part of the surrounding Node, Vite, Vitest, or Bun toolchain.</p>
-
 <table>
 <thead><tr><th>Command</th><th>Use</th></tr></thead>
 <tbody>
-<tr><td><code>funscript init</code></td><td>Scaffold a project from a template.</td></tr>
-<tr><td><code>funscript check</code></td><td>Type-check source and optionally apply formatter and pipeline-style fixes.</td></tr>
-<tr><td><code>funscript fmt</code></td><td>Format files, directories, or globs; check or print a diff.</td></tr>
-<tr><td><code>funscript emit</code></td><td>Compile one FunScript file to TypeScript or TSX.</td></tr>
-<tr><td><code>funscript build</code></td><td>Build TypeScript output or bundle a Bun executable.</td></tr>
-<tr><td><code>funscript run</code></td><td>Bundle and run a program with its local FunScript imports.</td></tr>
-<tr><td><code>funscript repl</code></td><td>Explore expressions in an interactive session.</td></tr>
-<tr><td><code>funscript lsp --stdio</code></td><td>Start the Language Server Protocol server.</td></tr>
-<tr><td><code>funscript explain</code></td><td>Show generated help for a language feature or operator.</td></tr>
-<tr><td><code>funscript doc</code></td><td>Generate API docs from source and documentation comments.</td></tr>
-<tr><td><code>funscript doctor</code></td><td>Check project prerequisites and FunScript configuration.</td></tr>
-<tr><td><code>funscript test</code></td><td>Run FunScript and TypeScript tests using Vitest or Bun.</td></tr>
+<tr><td><code>funkscript init</code></td><td>Scaffold a project from a template.</td></tr>
+<tr><td><code>funkscript check</code></td><td>Type-check source and optionally apply formatter and pipeline-style fixes.</td></tr>
+<tr><td><code>funkscript fmt</code></td><td>Format files, directories, or globs; check or print a diff.</td></tr>
+<tr><td><code>funkscript emit</code></td><td>Compile one FunkScript file to TypeScript or TSX.</td></tr>
+<tr><td><code>funkscript build</code></td><td>Build TypeScript output or bundle a Bun executable.</td></tr>
+<tr><td><code>funkscript run</code></td><td>Bundle and run a program with its local FunkScript imports.</td></tr>
+<tr><td><code>funkscript repl</code></td><td>Explore expressions in an interactive session.</td></tr>
+<tr><td><code>funkscript lsp --stdio</code></td><td>Start the Language Server Protocol server.</td></tr>
+<tr><td><code>funkscript explain</code></td><td>Show generated help for a language feature or operator.</td></tr>
+<tr><td><code>funkscript doc</code></td><td>Generate API docs from source and documentation comments.</td></tr>
+<tr><td><code>funkscript doctor</code></td><td>Check project prerequisites and FunkScript configuration.</td></tr>
+<tr><td><code>funkscript test</code></td><td>Run FunkScript and TypeScript tests using Vitest or Bun.</td></tr>
 </tbody>
 </table>
 
-<pre>
-<code class="language-bash">
-funscript init my-app
-funscript check src
-funscript fmt src
-funscript run src/main.fun
-funscript build src/main.fun
-</code>
-</pre>
-
-<p>See the <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/cli.md">CLI reference</a> for flags and command syntax. Use the project's package manager and development server for commands such as <code>dev</code> and <code>preview</code>.</p>
+<p>See the <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/cli.md">CLI reference</a> for flags and command syntax. FunkScript does not wrap the Vite dev server, package management, or the test runner; use those directly.</p>
 </details>
 <details>
 <summary>Editor, language server, and framework workflow</summary>
 
-<p>The language server publishes diagnostics, hover information, definition/reference navigation, rename, inferred types, pipeline completions, and code actions for supported syntax. VS Code uses the bundled extension; other LSP clients can start <code>funscript lsp --stdio</code>.</p>
+<p>The language server provides diagnostics, hover, go-to-definition/references, rename, inferred types, pipeline completions, and code actions. The VS Code extension uses the installed <code>funkscript</code> executable; its Marketplace release is in progress. Other LSP clients can run <code>funkscript lsp --stdio</code>.</p>
 
-<p>The Vite plugin compiles FunScript modules in development and production builds. For tooling that consumes TypeScript directly, generate TypeScript views of selected sources. Bun and esbuild provide alternative build paths; tests can run under Vitest or Bun.</p>
+<p>The Vite plugin compiles <code>.fun</code>/<code>.funx</code> in development and production. For tools outside Vite, generate a TypeScript view of the source; Bun and esbuild are alternative build paths.</p>
 
 <p>For example, a project can expose checks and build steps through package scripts:</p>
 
@@ -396,10 +411,10 @@ funscript build src/main.fun
 {
   "type": "module",
   "scripts": {
-    "check": "funscript check src",
-    "format": "funscript fmt src",
-    "run": "funscript run src/main.fun",
-    "build": "funscript build src/main.fun",
+    "check": "funkscript check src",
+    "format": "funkscript fmt src",
+    "run": "funkscript run src/main.fun",
+    "build": "funkscript build src/main.fun",
     "dev": "vite",
     "test": "vitest run"
   }
@@ -407,23 +422,26 @@ funscript build src/main.fun
 </code>
 </pre>
 
-<p>Configuration details are in the <a href="https://github.com/de-angelov/funscript/blob/main/docs/tooling.md">tooling guide</a> and <a href="https://github.com/de-angelov/funscript/tree/main/editors/vscode">VS Code extension documentation</a>.</p>
+<p>Configuration details are in the <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/tooling.md">tooling guide</a> and <a href="https://github.com/de-angelov/FunkScript/tree/main/editors/vscode">VS Code extension documentation</a>.</p>
 </details>
 <details>
 <summary>Runnable examples and generated references</summary>
 
-<p>The repository includes examples for schemas, matching, services, HTTP forms, JSX, JavaScript interop, SQLite, pipelines, and concurrency. The project test suite compiles and type-checks them.</p>
+<p>Every example below is compiled and type-checked in CI. A good reading order:</p>
 
 <ul>
-  <li><a href="https://github.com/de-angelov/funscript/blob/main/examples/greeter-service.fun">Services and layers</a></li>
-  <li><a href="https://github.com/de-angelov/funscript/blob/main/examples/http-forms-cookies.fun">HTTP forms, cookies, and typed recovery</a></li>
-  <li><a href="https://github.com/de-angelov/funscript/blob/main/examples/js-nullish.fun">JSNullish interop</a></li>
-  <li><a href="https://github.com/de-angelov/funscript/blob/main/examples/order-fulfillment.fun">End-to-end order fulfillment</a></li>
-  <li><a href="https://github.com/de-angelov/funscript/blob/main/examples/todo-dashboard.funx">JSX dashboard</a></li>
-  <li><a href="https://github.com/de-angelov/funscript/blob/main/examples/sqlite-repository.fun">SQLite repository</a></li>
+  <li><a href="https://github.com/de-angelov/FunkScript/blob/main/examples/hello.fun">hello.fun</a> — bindings, functions, and a first effect.</li>
+  <li><a href="https://github.com/de-angelov/FunkScript/blob/main/examples/shapes.fun">shapes.fun</a> — schemas and exhaustive matching.</li>
+  <li><a href="https://github.com/de-angelov/FunkScript/blob/main/examples/greeter-service.fun">greeter-service.fun</a> — services and layers.</li>
+  <li><a href="https://github.com/de-angelov/FunkScript/blob/main/examples/pipeline-helpers.fun">pipeline-helpers.fun</a> — pipelines and deferred stages.</li>
+  <li><a href="https://github.com/de-angelov/FunkScript/blob/main/examples/js-nullish.fun">js-nullish.fun</a> — JavaScript null and undefined interop.</li>
+  <li><a href="https://github.com/de-angelov/FunkScript/blob/main/examples/http-forms-cookies.fun">http-forms-cookies.fun</a> — HTTP forms, cookies, and typed recovery.</li>
+  <li><a href="https://github.com/de-angelov/FunkScript/blob/main/examples/todo-dashboard.funx">todo-dashboard.funx</a> — JSX components.</li>
+  <li><a href="https://github.com/de-angelov/FunkScript/blob/main/examples/order-fulfillment.fun">order-fulfillment.fun</a> — an end-to-end program.</li>
+  <li><a href="https://github.com/de-angelov/FunkScript/blob/main/examples/sqlite-repository.fun">sqlite-repository.fun</a> — a SQLite-backed repository.</li>
 </ul>
 
-<p>See the <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/language.md">language reference</a>, <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/cli.md">CLI reference</a>, and <a href="https://github.com/de-angelov/funscript/blob/main/docs/reference/examples.md">example inventory</a> for the full catalogs.</p>
+<p>See the <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/language.md">language reference</a>, <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/cli.md">CLI reference</a>, and <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/reference/examples.md">example inventory</a> for the full catalogs.</p>
 </details>
         <br>
         <br>
@@ -433,7 +451,7 @@ funscript build src/main.fun
       © 2026  Denis Angelov. All rights reserved.
     </footer>
     <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
-    <script src="/js/index.1d81543a-e6b5-5a83-91aa-760054580d0c.js"></script>
+    <script src="/js/index.64c6739b-a9f0-5734-89b1-168934d42e38.js"></script>
     <script src="/js/prism.js"></script>  </div>
   </body>
 </html>
