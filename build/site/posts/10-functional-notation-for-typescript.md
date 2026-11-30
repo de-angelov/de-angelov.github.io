@@ -386,6 +386,51 @@ export Label = (props: { text: JSNullish&lt;String> }) =>
 </details>
 
 <details>
+<summary>Pit of success: guardrails and escape hatches</summary>
+
+<p>FunkScript's design goal is that the well-typed, composable path is the natural one to write. The language and toolchain enforce fifteen guarantees, each removing a common failure mode. Every guardrail has an explicit escape hatch.</p>
+
+<h3>The fifteen guarantees</h3>
+
+<table>
+<thead><tr><th>#</th><th>Guarantee</th><th>Mechanism</th></tr></thead>
+<tbody>
+<tr><td>1.1</td><td>Cannot forget a case</td><td><code>match</code> without <code>_</code> compiles to ts-pattern <code>.exhaustive()</code></td></tr>
+<tr><td>1.2</td><td>Cannot hide an effect</td><td>Non-final bare expressions are syntax errors; nested-effect warning</td></tr>
+<tr><td>1.3</td><td>Cannot hide a dependency</td><td>Services tracked in Effect's <code>R</code> channel; missing layers are type errors</td></tr>
+<tr><td>1.4</td><td>Cannot throw an untyped error</td><td>No <code>throw</code>/<code>try</code>/<code>catch</code>; failures are <code>error</code> declarations in <code>E</code></td></tr>
+<tr><td>1.5</td><td>Cannot mutate by accident</td><td>Immutable by default; <code>{ ...x, a.b: 1 }</code> and <code>mut</code> for copy-on-write; <code>Effect.Ref</code> for shared state</td></tr>
+<tr><td>1.6</td><td>Cannot lose types or let schemas drift</td><td>Data <code>schema</code> emits both <code>Schema</code> and TS <code>type</code>; explicit <code>any</code> is a compile error</td></tr>
+<tr><td>1.7</td><td>Cannot get stuck in the output</td><td>Readable, source-mapped TypeScript; <code>funkscript emit</code> is first-class; no runtime</td></tr>
+<tr><td>1.8</td><td>Cannot bikeshed the basics</td><td>One default for Vite, Vitest, <code>tsc</code>, formatter, scaffold</td></tr>
+<tr><td>1.9</td><td>Cannot hide time or randomness</td><td><code>Date.now()</code>, <code>Math.random()</code> rejected; use <code>Clock</code>/<code>DateTime</code>/<code>Random</code> + <code>TestClock</code></td></tr>
+<tr><td>1.10</td><td>Cannot run an effect mid-program</td><td><code>Effect.run*</code> only in <code>entry</code> modules; <code>export main</code> + <code>runMain</code> at the edge</td></tr>
+<tr><td>1.11</td><td>Cannot read config from globals</td><td><code>process.env</code> rejected; typed <code>Config</code> + <code>Schema</code> + <code>Redacted</code></td></tr>
+<tr><td>1.12</td><td>Cannot cast past a schema</td><td>No <code>as</code> keyword; schema constructors with compile-time literal validation</td></tr>
+<tr><td>1.13</td><td>Cannot leak a goroutine</td><td>Structured concurrency: <code>Effect.forEach</code>/<code>all</code> with <code>concurrency</code>, <code>forkScoped</code>; <code>forkDetach</code> flagged</td></tr>
+<tr><td>1.14</td><td>Cannot write silent comparison bugs</td><td><code>&lt;</code>, <code>&gt;</code> only for proven numbers; dates/decimals use explicit <code>Order</code></td></tr>
+<tr><td>1.15</td><td>Cannot use fragile JS primitives</td><td><code>Int</code>, <code>Float</code>, <code>Decimal</code>, <code>DateTimeUtc</code>, immutable collections as defaults</td></tr>
+</tbody>
+</table>
+
+<h3>Tooling is part of the pit</h3>
+
+<ul>
+  <li><code>funkscript check</code> is the gate — parse, resolve, type-check, project checks.</li>
+  <li><code>funkscript fmt</code> is the only formatter — no config drift.</li>
+  <li><code>funkscript test</code> runs Vitest, discovers <code>*.test.fun</code>.</li>
+  <li><code>funkscript build</code> fails if <code>funkscript check</code> fails.</li>
+  <li>The editor (LSP) provides diagnostics, hover, go-to-definition, rename, pipeline completions.</li>
+</ul>
+
+<h3>Where the guardrails stop</h3>
+
+<p>Every guarantee has an escape hatch: raw TypeScript via <code>ts { ... }</code>, <code>Effect.die</code>/<code>orDie</code> for defects, custom <code>ConfigProvider</code>, <code>Effect.forkDetach</code> in <code>entry</code> modules, and <code>Effect.Ref</code>/<code>Queue</code> for shared state. The philosophy: <em>a pit of success is not a prison.</em></p>
+
+<p>See the full <a href="https://github.com/de-angelov/FunkScript/blob/main/docs/pit-of-success.md">pit of success document</a> for failure modes, review questions for new features, and the Go analogy.</p>
+</details>
+
+<details>
 <summary>Runnable examples and generated references</summary>
 
 <p>Every example below is compiled and type-checked in CI. A good reading order:</p>
