@@ -179,10 +179,6 @@ Layer.mergeAll(
 
 <p>Running both apps against one PostgreSQL database confirmed that sessions and password hashes are interchangeable. Only two observable differences remained. First, the Effect version reports the specific schema failure (<code>Username must be at least 3 characters.</code>), while FunkScript returns <code>Invalid form submission.</code> Second, the Effect version inlines its CSS, while FunkScript serves <code>/styles.css</code> from <code>public/styles.css</code> (<code>200</code> on FunkScript, <code>404</code> on Effect). Everything else — routes, cookies, token format, password hashing, redirects, and status codes — matched.</p>
 
-<h3>Verdict</h3>
-
-<p>FunkScript's advantage is real but concentrated in schema, error, service, and effect-block boilerplate, which is exactly where an Effect app has the most ceremony. It is not a uniform 45% win: <code>main</code> is identical, JSX is close, and SQL is similar. The tradeoff is attractive for schema- and service-heavy Effect apps if you accept a codegen step and experimental tooling; for a small app with little boilerplate, the build cost may not pay off.</p>
-
 <p>Compare the source directly: <a href="https://github.com/de-angelov/funscript-user-login/blob/main/src/http.fun">FunkScript HTTP handlers</a>, <a href="https://github.com/de-angelov/funscript-user-login/blob/main/src/auth.fun">FunkScript auth service</a>, <a href="https://github.com/de-angelov/effect-user-login/blob/main/src/http.ts">TypeScript HTTP handlers</a>, and <a href="https://github.com/de-angelov/effect-user-login/blob/main/src/auth.ts">TypeScript auth service</a>.</p>
 </details>
 <details>
