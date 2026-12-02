@@ -106,7 +106,7 @@ export const area = (shape: Shape) => {
 <details>
 <summary>Case study: the same login app in Effect and FunkScript</summary>
 
-<p>Both repositories implement registration, login, session cookies, logout, and a PostgreSQL-backed protected page. One is written in TypeScript; the other in <code>.fun</code>/<code>.funx</code> source compiled to TypeScript/TSX. Both use Effect, though the TypeScript app uses Effect 3 and the FunkScript app uses Effect 4; their HTTP APIs also differ.</p>
+<p>Both repositories implement registration, login, session cookies, logout, and a PostgreSQL-backed protected page. One is written in TypeScript; the other in <code>.fun</code>/<code>.funx</code> source compiled to TypeScript/TSX. Both target Effect 4 and use the same <code>effect/http</code> and <code>effect/sql</code> modules, so the comparison is about source notation rather than library versions.</p>
 
 <h3>Registration flow</h3>
 
@@ -129,28 +129,33 @@ registerHandler = effect {
 <pre>
 <code class="language-ts">
 const register = Effect.fn("http.register")(function* () {
-  const form = yield* registerCredentials;
-  const session = yield* Auth.register(form);
+  const credentials = yield* readRegisterForm;
+  const auth = yield* Auth;
+  const session = yield* auth.register(credentials);
   return yield* withSession("/secret", session.token);
 });
 
-HttpRouter.post("/register", handleAppError(register()));
+// Routes are layers, not a router value.
+Layer.mergeAll(
+  HttpRouter.add("POST", "/register", handleAppError(register())),
+  // ...
+);
 </code>
 </pre>
 
-<p>In FunkScript, <code>catch</code> matches tagged failures and <code>|&gt;&gt; sync</code> lifts each response constructor into an Effect. In TypeScript, <code>Effect.catchTags</code> selects the same error tags and each handler returns <code>Effect.succeed</code>.</p>
+<p>In FunkScript, <code>catch</code> matches tagged failures and <code>|&gt;&gt; sync</code> lifts each response constructor into an Effect. In TypeScript, <code>Effect.catchTags</code> selects the same error tags and wraps each response in <code>Effect.sync</code>.</p>
 
 <h3>Source size</h3>
 
 <table>
 <thead><tr><th>Scope</th><th>FunkScript</th><th>TypeScript + Effect</th><th>Difference</th></tr></thead>
 <tbody>
-<tr><td>Auth and HTTP modules</td><td>181 lines</td><td>292 lines</td><td>111 fewer (38%)</td></tr>
-<tr><td>All application source modules</td><td>492 lines (8 files)</td><td>819 lines (9 files)</td><td>327 fewer (40%)</td></tr>
+<tr><td>Auth and HTTP modules</td><td>181 lines</td><td>294 lines</td><td>113 fewer (38%)</td></tr>
+<tr><td>All application source modules</td><td>492 lines (8 files)</td><td>887 lines (9 files)</td><td>395 fewer (45%)</td></tr>
 </tbody>
 </table>
 
-<p>Counts use physical lines in <code>src/*.fun</code>/<code>src/*.funx</code> and <code>src/*.ts</code>/<code>src/*.tsx</code>, including blank lines and comments. Generated files and dependencies are excluded. This is an illustrative comparison, not a benchmark: the Effect versions and HTTP APIs differ, and line count does not measure runtime behavior. The compiled output is TypeScript and is checked by TypeScript.</p>
+<p>Counts use physical lines in <code>src/*.fun</code>/<code>src/*.funx</code> and <code>src/*.ts</code>/<code>src/*.tsx</code>, including blank lines and comments. Generated files and dependencies are excluded. This is an illustrative comparison, not a benchmark: both now target Effect 4 and the same HTTP and SQL modules, but the implementations still differ in style, and line count does not measure runtime behavior. The compiled output is TypeScript and is checked by TypeScript.</p>
 
 <p>Compare the source directly: <a href="https://github.com/de-angelov/funscript-user-login/blob/main/src/http.fun">FunkScript HTTP handlers</a>, <a href="https://github.com/de-angelov/funscript-user-login/blob/main/src/auth.fun">FunkScript auth service</a>, <a href="https://github.com/de-angelov/effect-user-login/blob/main/src/http.ts">TypeScript HTTP handlers</a>, and <a href="https://github.com/de-angelov/effect-user-login/blob/main/src/auth.ts">TypeScript auth service</a>.</p>
 </details>
