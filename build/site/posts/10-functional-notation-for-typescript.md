@@ -57,7 +57,7 @@ export const area = (shape: Shape) => {
 <details>
 <summary>Case study: the same login app in Effect and FunkScript</summary>
 
-<p>Both repositories implement registration, login, session cookies, logout, and a PostgreSQL-backed protected page. One is written in TypeScript; the other in <code>.fun</code>/<code>.funx</code> source compiled to TypeScript/TSX. Both target Effect 4 and use the same <code>effect/http</code> and <code>effect/sql</code> modules, so the comparison is about source notation rather than library versions.</p>
+<p>Both repositories implement registration, login, session cookies, logout, and a PostgreSQL-backed protected page. After the Effect 4 migration they use the same <code>effect/http</code>, <code>effect/sql</code>, <code>effect/crypto</code>, and <code>Context.Service</code>/<code>Layer.effect</code> APIs. Running both against one database confirmed the parity: a session created by either app worked in the other, and a user registered by one could log in through the other. The remaining difference is notation.</p>
 
 <h3>Registration flow</h3>
 
@@ -99,14 +99,40 @@ Layer.mergeAll(
 <h3>Source size</h3>
 
 <table>
-<thead><tr><th>Scope</th><th>FunkScript</th><th>TypeScript + Effect</th><th>Difference</th></tr></thead>
+<thead><tr><th>Module</th><th>FunkScript</th><th>TypeScript + Effect</th><th>FunkScript smaller by</th></tr></thead>
 <tbody>
-<tr><td>Auth and HTTP modules</td><td>181 lines</td><td>294 lines</td><td>113 fewer (38%)</td></tr>
-<tr><td>All application source modules</td><td>492 lines (8 files)</td><td>887 lines (9 files)</td><td>395 fewer (45%)</td></tr>
+<tr><td>Domain schemas</td><td>35 lines</td><td>87 lines</td><td>60%</td></tr>
+<tr><td>Errors</td><td>8 lines</td><td>45 lines</td><td>82%</td></tr>
+<tr><td>Auth service</td><td>56 lines</td><td>126 lines</td><td>56%</td></tr>
+<tr><td>Database</td><td>128 lines</td><td>197 lines</td><td>35%</td></tr>
+<tr><td>HTTP handlers</td><td>125 lines</td><td>168 lines</td><td>26%</td></tr>
+<tr><td>Password</td><td>48 lines</td><td>86 lines</td><td>44%</td></tr>
+<tr><td>Main</td><td>17 lines</td><td>17 lines</td><td>0%</td></tr>
+<tr><td>Pages</td><td>75 lines</td><td>146 lines</td><td>49%*</td></tr>
+<tr><td>Config</td><td>0 lines</td><td>15 lines</td><td>100%</td></tr>
+<tr><td><strong>All application source</strong></td><td><strong>492 lines (8 files)</strong></td><td><strong>887 lines (9 files)</strong></td><td><strong>45%</strong></td></tr>
 </tbody>
 </table>
 
-<p>Counts use physical lines in <code>src/*.fun</code>/<code>src/*.funx</code> and <code>src/*.ts</code>/<code>src/*.tsx</code>, including blank lines and comments. Generated files and dependencies are excluded. This is an illustrative comparison, not a benchmark: both now target Effect 4 and the same HTTP and SQL modules, but the implementations still differ in style, and line count does not measure runtime behavior. The compiled output is TypeScript and is checked by TypeScript.</p>
+<p>Counts use physical lines in <code>src/*.fun</code>/<code>src/*.funx</code> and <code>src/*.ts</code>/<code>src/*.tsx</code>, including blank lines and comments. Generated files and dependencies are excluded.</p>
+
+<p>* The pages row includes the Effect version's 31-line inline stylesheet; FunkScript keeps 46 lines in <code>public/styles.css</code>. Excluding CSS, the pages are 75 vs 115 lines; including both stylesheets, 121 vs 146. The markup is nearly identical.</p>
+
+<p>The savings are concentrated in schemas, errors, and service/effect-block declarations. <code>main</code> is a wash, JSX is close, and the <code>SqlSchema</code> queries have essentially the same shape. The raw total is 45%; adjusted for equivalent presentation and configuration it is roughly 36–42%: about 42–43% after excluding the Effect inline stylesheet, about 37% after counting FunkScript's external stylesheet, and about 36% after also excluding the Effect-only <code>config.ts</code>. The Effect version also keeps detailed validation messages and names operations with <code>Effect.fn</code>; those are behavior and instrumentation choices, not notation.</p>
+
+<h3>Generated code and build cost</h3>
+
+<p><code>funkscript build</code> emits 625 lines into <code>gen/</code>, which is gitignored. The output uses the same <code>Context.Service</code>, <code>Layer.effect</code>, <code>Schema.TaggedError</code>, <code>SqlSchema</code>, and <code>HttpRouter.add</code> patterns as the hand-written app. It also imports <code>ts-pattern</code> in four files and wraps each <code>effect</code> block in <code>Effect.scoped</code> — 15 occurrences for this app.</p>
+
+<p>The developer maintains 492 lines instead of 887, at the cost of 625 generated lines that are not reviewed and three declared dependencies the Effect app does not have (<code>funkscript</code>, <code>ts-pattern</code>, and <code>mutative</code>). The Effect app is plain <code>tsc</code>.</p>
+
+<h3>Runtime differences</h3>
+
+<p>Running both apps against one PostgreSQL database confirmed that sessions and password hashes are interchangeable. Only two observable differences remained. First, the Effect version reports the specific schema failure (<code>Username must be at least 3 characters.</code>), while FunkScript returns <code>Invalid form submission.</code> Second, the Effect version inlines its CSS, while FunkScript serves <code>/styles.css</code> from <code>public/styles.css</code> (<code>200</code> on FunkScript, <code>404</code> on Effect). Everything else — routes, cookies, token format, password hashing, redirects, and status codes — matched.</p>
+
+<h3>Verdict</h3>
+
+<p>FunkScript's advantage is real but concentrated in schema, error, service, and effect-block boilerplate, which is exactly where an Effect app has the most ceremony. It is not a uniform 45% win: <code>main</code> is identical, JSX is close, and SQL is similar. The tradeoff is attractive for schema- and service-heavy Effect apps if you accept a codegen step and experimental tooling; for a small app with little boilerplate, the build cost may not pay off.</p>
 
 <p>Compare the source directly: <a href="https://github.com/de-angelov/funscript-user-login/blob/main/src/http.fun">FunkScript HTTP handlers</a>, <a href="https://github.com/de-angelov/funscript-user-login/blob/main/src/auth.fun">FunkScript auth service</a>, <a href="https://github.com/de-angelov/effect-user-login/blob/main/src/http.ts">TypeScript HTTP handlers</a>, and <a href="https://github.com/de-angelov/effect-user-login/blob/main/src/auth.ts">TypeScript auth service</a>.</p>
 </details>
