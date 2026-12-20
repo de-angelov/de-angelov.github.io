@@ -4,6 +4,8 @@ tags: ["2026", "Programming"]
 date: Oct 30, 2026
 ---
 
+> **Update:** FunkScript now has a testable beta with full guides, API references, and an in-browser playground on the <a href="https://denisangelov.xyz/FunkScript/">FunkScript documentation site</a> (<a href="https://denisangelov.xyz/FunkScript/playground/">try the playground</a>).
+
 <a href="https://coffeescript.org/"><strong>CoffeeScript</strong></a> made JavaScript lighter to write without replacing its runtime or ecosystem. FunkScript does the same for functional TypeScript.
 
 TypeScript already has strong functional building blocks: <a href="https://effect.website/"><strong>Effect</strong></a> for typed effects, errors, and services; <a href="https://github.com/gvergnaud/ts-pattern"><strong>ts-pattern</strong></a> for exhaustive matching; and <a href="https://mutative.js.org/"><strong>Mutative</strong></a> for immutable updates. FunkScript composes them rather than replacing them. The friction is the syntax around them: repeated <code>yield*</code>, chained matches, and separate schema and type declarations.
