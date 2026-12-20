@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Page not found · Denis Angelov</title>
+    <script>
+      (() => {
+        const url = new URL(location.href);
+        const match = /^\/funkscript(\/.*)?$/i.exec(url.pathname);
+        if (!match) return;
+        let path = match[1] || "/";
+        // Only documentation slugs are lowercase. Asset filenames can be case-sensitive.
+        if (/^\/(?:guides|reference|project)(?:\/|$)|^\/(?:llms\.txt|index\.html)$/i.test(path)) {
+          path = path.toLowerCase();
+        }
+        const canonical = "/FunkScript" + path;
+        if (canonical === url.pathname) return;
+        url.pathname = canonical;
+        location.replace(url.href);
+      })();
+    </script>
+    <style>
+      :root { color-scheme: light dark; font: 1.125rem/1.6 system-ui, sans-serif; }
+      main { max-width: 34rem; margin: 15vh auto; padding: 1.5rem; }
+      h1 { line-height: 1.2; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Page not found</h1>
+      <p>Check the address or return to <a href="/">Denis Angelov’s homepage</a>.</p>
+      <p>Looking for the <a href="/FunkScript/">FunkScript documentation</a>?</p>
+    </main>
+  </body>
+</html>
